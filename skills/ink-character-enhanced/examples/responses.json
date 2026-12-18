@@ -1,0 +1,169 @@
+{
+  "revision": "example-replace-markers",
+  "views": [
+    {
+      "id": "rest",
+      "pose": "fixed_head",
+      "camera": "front",
+      "angle": 0,
+      "pitch": 0,
+      "lens": 65,
+      "frame": 1,
+      "size": [
+        1024,
+        1024
+      ],
+      "observations": {
+        "outerL": null,
+        "innerL": null,
+        "upperL": null,
+        "lowerL": null,
+        "irisL": null,
+        "innerR": null,
+        "outerR": null,
+        "upperR": null,
+        "lowerR": null,
+        "irisR": null,
+        "lipL": null,
+        "lipR": null,
+        "lipTop": null,
+        "lipBottom": null
+      }
+    },
+    {
+      "id": "laugh",
+      "pose": "fixed_head",
+      "camera": "front",
+      "angle": 0,
+      "pitch": 0,
+      "lens": 65,
+      "frame": 25,
+      "size": [
+        1024,
+        1024
+      ],
+      "observations": {
+        "outerL": null,
+        "innerL": null,
+        "upperL": null,
+        "lowerL": null,
+        "irisL": null,
+        "innerR": null,
+        "outerR": null,
+        "upperR": null,
+        "lowerR": null,
+        "irisR": null,
+        "lipL": null,
+        "lipR": null,
+        "lipTop": null,
+        "lipBottom": null
+      }
+    },
+    {
+      "id": "look",
+      "pose": "fixed_head",
+      "camera": "front",
+      "angle": 0,
+      "pitch": 0,
+      "lens": 65,
+      "frame": 49,
+      "size": [
+        1024,
+        1024
+      ],
+      "observations": {
+        "outerL": null,
+        "innerL": null,
+        "upperL": null,
+        "lowerL": null,
+        "irisL": null,
+        "innerR": null,
+        "outerR": null,
+        "upperR": null,
+        "lowerR": null,
+        "irisR": null,
+        "lipL": null,
+        "lipR": null,
+        "lipTop": null,
+        "lipBottom": null
+      }
+    }
+  ],
+  "responses": [
+    {
+      "id": "blink_L",
+      "rest": "rest",
+      "active": "laugh",
+      "kind": "blink",
+      "edge": [
+        "outerL",
+        "innerL"
+      ],
+      "probe": [
+        "upperL",
+        "lowerL"
+      ],
+      "min_change": 0.12
+    },
+    {
+      "id": "look_L",
+      "rest": "rest",
+      "active": "look",
+      "kind": "look",
+      "edge": [
+        "outerL",
+        "innerL"
+      ],
+      "probe": [
+        "irisL"
+      ],
+      "direction": 1,
+      "min_change": 0.08
+    },
+    {
+      "id": "blink_R",
+      "rest": "rest",
+      "active": "laugh",
+      "kind": "blink",
+      "edge": [
+        "innerR",
+        "outerR"
+      ],
+      "probe": [
+        "upperR",
+        "lowerR"
+      ],
+      "min_change": 0.12
+    },
+    {
+      "id": "look_R",
+      "rest": "rest",
+      "active": "look",
+      "kind": "look",
+      "edge": [
+        "innerR",
+        "outerR"
+      ],
+      "probe": [
+        "irisR"
+      ],
+      "direction": 1,
+      "min_change": 0.08
+    },
+    {
+      "id": "mouth",
+      "rest": "rest",
+      "active": "laugh",
+      "kind": "open",
+      "edge": [
+        "lipL",
+        "lipR"
+      ],
+      "probe": [
+        "lipTop",
+        "lipBottom"
+      ],
+      "min_change": 0.1
+    }
+  ]
+}

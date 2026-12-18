@@ -1,0 +1,42 @@
+{
+  "size": [
+    1080,
+    1350
+  ],
+  "margin": 0.075,
+  "samples": 16,
+  "engine": "cycles",
+  "runs": true,
+  "views": [
+    {
+      "id": "front",
+      "angle": 0,
+      "pitch": 0
+    },
+    {
+      "id": "turn",
+      "angle": 36,
+      "pitch": 0
+    },
+    {
+      "id": "side",
+      "angle": 90,
+      "pitch": 0
+    },
+    {
+      "id": "other",
+      "angle": -36,
+      "pitch": 0
+    },
+    {
+      "id": "back",
+      "angle": 180,
+      "pitch": 0
+    },
+    {
+      "id": "low",
+      "angle": 24,
+      "pitch": -21
+    }
+  ]
+}

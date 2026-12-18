@@ -1,0 +1,36 @@
+{
+  "cuts": [
+    {
+      "id": "profile_01",
+      "source": "reference.mkv",
+      "t": 140.14,
+      "crop": [
+        628,
+        0,
+        1056,
+        1080
+      ],
+      "scale": [
+        528,
+        540
+      ],
+      "view": "profile",
+      "pose": "turn",
+      "expression": "read from frame",
+      "use": "pending"
+    },
+    {
+      "id": "turn_02",
+      "source": "reference.mkv",
+      "t": 381.25,
+      "crop": [
+        514,
+        0,
+        994,
+        976
+      ],
+      "view": "unassigned",
+      "use": "pending"
+    }
+  ]
+}

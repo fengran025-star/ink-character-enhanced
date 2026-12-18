@@ -1,0 +1,18 @@
+{
+  "frames": [
+    1,
+    2,
+    3
+  ],
+  "pairs": [
+    [
+      "Lock.L",
+      "Lock.L"
+    ],
+    [
+      "Lock.L",
+      "Lock.L.Lines"
+    ]
+  ],
+  "mm_per_unit": 1000
+}

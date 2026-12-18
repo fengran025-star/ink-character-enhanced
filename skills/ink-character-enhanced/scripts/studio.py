@@ -1,0 +1,355 @@
+"""Offline Blender turntable. Opens trusted local data only, never saves the source.
+ 
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P scripts/studio.py -- model.glb take01
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix,Vector
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from guide import read,digest,hashed,ID
+from glb import inspect
+from raster import Raster,encode,geometry
+
+DEFAULT_VIEWS=[{"id":name,"angle":a,"pitch":0.} for name,a in (
+    ("front",0),("left",-35),("right",35),("profile",90),("opposite",-90),("back",180))]
+TYPES={"MESH","SURFACE","CURVE","FONT"}
+
+
+def save(path,data,compact=False):
+    with path.open("x",encoding="utf-8") as fp:
+        json.dump(data,fp,allow_nan=False,ensure_ascii=False,indent=None if compact else 2,
+                  separators=(",",":") if compact else None)
+        fp.write("\n")
+
+
+def opened(path):
+    if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
+        raise ValueError("Use --factory-startup in a clean background process")
+    if path.suffix.lower()==".glb":
+        report=inspect(path)
+        if report["external"]:
+            raise ValueError("Repack external buffers and images into the GLB first")
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        result=bpy.ops.import_scene.gltf(filepath=str(path))
+    elif path.suffix.lower()==".blend":
+        result=bpy.ops.wm.open_mainfile(filepath=str(path),use_scripts=False,load_ui=False)
+    else:
+        raise ValueError("Open a trusted .blend or a self-contained .glb")
+    if "FINISHED" not in result:
+        raise RuntimeError("Could not open model")
+    return bpy.context.scene
+
+
+def inventory(scene):
+    rows={}
+    for o in bpy.context.view_layer.objects:
+        if o.type not in TYPES:
+            continue
+        keys=getattr(o.data,"shape_keys",None)
+        rows[o.name]={"type":o.type,"visible":o.visible_get() and not o.hide_render,
+                      "slots":[s.material.name if s.material else None for s in o.material_slots],
+                      "keys":[k.name for k in keys.key_blocks] if keys else [],
+                      "modifiers":[m.type for m in o.modifiers if m.show_viewport]}
+    return {"frame":scene.frame_current,"objects":rows,
+            "relative":bool(scene.get("ink.relative",False)),
+            "actions":[a.name for a in bpy.data.actions],
+            "frame_range":[scene.frame_start,scene.frame_end]}
+
+
+def selected(cfg,catalog):
+    ids=cfg.get("include")
+    if ids is None:
+        ids=sorted(k for k,v in catalog["objects"].items() if v["visible"])
+    if not ids or len(set(ids))!=len(ids):
+        raise ValueError("Select at least one unique visible object")
+    for name in ids:
+        if not catalog["objects"][name]["visible"]:
+            raise ValueError(name+": not visible in the active view layer and render")
+    focus=cfg.get("focus",ids)
+    if not focus or not set(focus)<=set(ids):
+        raise ValueError("Choose visible focus objects from include")
+    return ids,focus
+
+
+def orientation(s):
+    a,p=math.radians(s["angle"]),math.radians(s.get("pitch",0.))
+    if not math.isfinite(a) or not -math.pi/2<=p<=math.pi/2:
+        raise ValueError("Invalid camera angles")
+    back=Vector((math.sin(a)*math.cos(p),-math.cos(a)*math.cos(p),math.sin(p)))
+    right=Vector((math.cos(a),math.sin(a),0))
+    return Matrix((right,back.cross(right),back)).transposed()
+
+
+def fit(parts,focus,views,margin,size):
+    # Lock one centre, one screen scale and one clip range over the complete turn.
+    if not .001<=margin<=.42:
+        raise ValueError("margin is a per-edge fraction of image size")
+    points=np.concatenate([parts[k][0] for k in focus])
+    centre=(points.max(axis=0)+points.min(axis=0))/2
+    delta=points-centre
+    radius=max(float(np.linalg.norm(v[0]-centre,axis=1).max()) for v in parts.values())
+    extent=0.
+    for v in views:
+        x,y=np.max(np.abs(delta@np.asarray(orientation(v))[:,:2]),axis=0)
+        extent=max(extent,x,y*size[0]/size[1])
+    width=2*extent/(1-2*margin)
+    if width<1.e-5 or not math.isfinite(width):
+        raise ValueError("No measurable volume")
+    return {"centre":centre.tolist(),"diameter":float(width),"radius":radius}
+
+
+def light(stage,label,axis,power):
+    data=bpy.data.lights.new(label,"SUN")
+    data.energy=power
+    data.angle=math.radians(22.)
+    obj=bpy.data.objects.new(label,data)
+    obj.rotation_euler=Vector(axis).to_track_quat("Z","Y").to_euler()
+    stage.collection.objects.link(obj)
+
+
+def setup(cfg):
+    stage=bpy.data.scenes.new("Ink review")
+    res=stage.render
+    res.resolution_x,res.resolution_y=cfg["size"]
+    res.resolution_percentage=100
+    res.pixel_aspect_x=res.pixel_aspect_y=1.
+    res.use_border=False
+    res.use_compositing=False
+    res.use_sequencer=False
+    res.image_settings.file_format="PNG"
+    res.image_settings.color_mode="RGB"
+    res.image_settings.color_depth="8"
+    res.film_transparent=False
+    stage.view_settings.view_transform="Standard"
+    if cfg.get("engine","cycles")=="cycles":
+        res.engine="CYCLES"
+        stage.cycles.device="CPU"
+        stage.cycles.samples=cfg["samples"]
+        stage.cycles.use_denoising=False
+    elif cfg["engine"]=="eevee":
+        for mode in ("BLENDER_EEVEE_NEXT","BLENDER_EEVEE"):
+            try:
+                res.engine=mode
+                break
+            except TypeError:
+                continue
+        else:
+            raise ValueError("EEVEE is unavailable in this Blender build")
+    else:
+        raise ValueError("engine must be cycles or eevee")
+    stage.world=bpy.data.worlds.new("Ink ambient")
+    stage.world.use_nodes=True
+    bg=next(n for n in stage.world.node_tree.nodes if n.type=="BACKGROUND")
+    bg.inputs["Color"].default_value=(.76,.82,.87,1.)
+    bg.inputs["Strength"].default_value=.82
+    light(stage,"Ink key",(-.45,-.8,.95),1.3)
+    light(stage,"Ink fill",(.75,-.3,.4),.4)
+    data=bpy.data.cameras.new("Ink observer")
+    data.type="ORTHO"
+    data.sensor_fit="HORIZONTAL"
+    obj=bpy.data.objects.new("Ink observer",data)
+    stage.collection.objects.link(obj)
+    stage.camera=obj
+    return stage
+
+
+def position(stage,s,fit,size):
+    cam=stage.camera
+    r=fit["radius"]
+    if r<=0 or not all(map(math.isfinite,[r,fit["diameter"],*fit["centre"]])):
+        raise ValueError("Invalid saved camera fit")
+    rot=orientation(s)
+    cam.matrix_world=Matrix.Translation(Vector(fit["centre"])+rot.col[2].copy()*(3*r))@rot.to_4x4()
+    cam.data.ortho_scale=fit["diameter"]
+    cam.data.clip_start=max(1.e-5,.25*r)
+    cam.data.clip_end=6*r
+    with bpy.context.temp_override(scene=stage,view_layer=stage.view_layers[0]):
+        stage.view_layers[0].update()
+        deps=bpy.context.evaluated_depsgraph_get()
+        obj=cam.evaluated_get(deps)
+        view=obj.matrix_world.normalized().inverted()
+        projection=obj.calc_matrix_camera(deps,x=size[0],y=size[1])
+        clip=projection@view
+    if abs(fit["diameter"]*projection[0][0]-2)>1.e-4:
+        raise ValueError("Unexpected camera fit. Check horizontal sensor fit and scene scale.")
+    return np.array(clip,dtype=float),np.array(view,dtype=float)
+
+
+def set_pose(scene,pose):
+    scene.frame_set(pose["frame"])
+    restore=[]
+    for name,values in pose.get("keys",{}).items():
+        keys=scene.objects[name].data.shape_keys
+        if not keys or not keys.use_relative:
+            raise ValueError(name+": expected relative shape keys")
+        for label,value in values.items():
+            key=keys.key_blocks[label]
+            if key==keys.reference_key or key.mute or not key.slider_min<=value<=key.slider_max:
+                raise ValueError(label+": inactive or out of range")
+            restore.append((key,key.value,value))
+            key.value=value
+    bpy.context.view_layer.update()
+    if any(abs(key.value-value)>1.e-5 for key,_,value in restore):
+        raise ValueError("Driven or shared key did not reach the requested value")
+    return restore
+
+
+def snapshot(scene,stage,names,assigned,slots):
+    graph=bpy.context.evaluated_depsgraph_get()
+    copies=[]
+    parts={}
+    for name in names:
+        original=scene.objects[name]
+        if not original.visible_get() or original.hide_render:
+            raise ValueError(name+": object hidden at this pose")
+        obj=original.evaluated_get(graph)
+        mesh=bpy.data.meshes.new_from_object(obj,preserve_all_data_layers=True,depsgraph=graph)
+        if mesh is None or not len(mesh.polygons):
+            raise ValueError(name+": no evaluated faces")
+        for i,slot in enumerate(obj.material_slots):
+            if i<len(mesh.materials) and slot.link=="OBJECT":
+                mesh.materials[i]=slot.material
+        tmp=bpy.data.objects.new("Ink snapshot",mesh)
+        stage.collection.objects.link(tmp)
+        tmp.matrix_world=obj.matrix_world.copy()
+        copies.append(tmp)
+        table={int(i):k for i,k in slots.get(name,{}).items()}
+        if any(i<0 or i>=len(mesh.materials) for i in table):
+            raise ValueError(name+": check material slot indices")
+        parts[name]=geometry(mesh,tmp.matrix_world,assigned[name],table)
+    return parts,copies
+
+
+
+def assign(cfg,names):
+    slots=cfg.get("slots",{})
+    if not set(slots)<=set(names):
+        raise ValueError("Select objects before assigning per-slot IDs")
+    used=[i for table in slots.values() for i in table.values()]
+    ids=cfg.setdefault("ids",{})
+    if not set(ids)<=set(names):
+        raise ValueError("Object ID refers to missing geometry")
+    used.extend(ids.values())
+    if any(type(i) is not int or not 1<=i<=65535 for i in used) or len(set(used))!=len(used):
+        raise ValueError("Require separate positive object and slot IDs, up to 65535")
+    available=iter(sorted(set(range(1,65536))-set(used)))
+    for name in names:
+        if name not in ids:
+            ids[name]=next(available)
+    return ids,slots
+
+
+def review(source,scene,catalog,args):
+    root=args.out.resolve()
+    root.mkdir(exist_ok=False,parents=True)
+    if args.inventory:
+        save(root/"inventory.json",catalog)
+        return
+    baseline=read(args.match) if args.match else None
+    if baseline and (baseline.get("schema")!="ink-rig-1" or
+                     digest([baseline["settings"],baseline["fit"]])!=baseline.get("rig_hash")):
+        raise ValueError("Check saved rig and settings")
+    cfg=(baseline["settings"] if baseline else (read(args.settings) if args.settings else {}))
+    shots=cfg.setdefault("views",DEFAULT_VIEWS)
+    poses=cfg.setdefault("poses",[{"id":"current","frame":scene.frame_current}])
+    size=cfg.setdefault("size",[1024,1280])
+    samples=cfg.setdefault("samples",12)
+    cfg.setdefault("margin",.075)
+    cfg.setdefault("engine","cycles")
+    if (len(size)!=2 or not all(type(n) is int and 64<=n<=8192 for n in size)
+            or size[0]*size[1]>16777216 or type(samples) is not int or not 1<=samples<=4096):
+        raise ValueError("Check output size or sample count")
+    if not shots or not poses:
+        raise ValueError("Supply views and poses")
+    for p in poses:
+        if type(p.get("frame")) is not int:
+            raise ValueError("Each pose requires an integer frame")
+    codes=[p["id"]+"-"+s["id"] for p in poses for s in shots]
+    if (not all(ID.fullmatch(k) and not k.endswith(".") for k in codes)
+            or len(set(k.casefold() for k in codes))!=len(codes)):
+        raise ValueError("Use short unique codes for poses and views")
+    names,focus=selected(cfg,catalog)
+    cfg["include"],cfg["focus"]=names,focus
+    ids,slots=assign(cfg,names)
+    stage=setup(cfg)
+    locked=baseline["fit"] if baseline else None
+    rows=[]
+    model_sha=hashed(source)
+    catalog["model_sha256"]=model_sha
+    save(root/"inventory.json",catalog)
+    for pose in poses:
+        restore=set_pose(scene,pose)
+        stage.frame_set(pose["frame"])
+        parts,copies=snapshot(scene,stage,names,ids,slots)
+        if locked is None:
+            locked=fit(parts,focus,shots,cfg["margin"],size)
+        live_labels=sorted({int(k) for geo in parts.values() for k in np.unique(geo[5])})
+        for s in shots:
+            stem=pose["id"]+"-"+s["id"]
+            clip,view=position(stage,s,locked,size)
+            if baseline:
+                saved=baseline["matrices"][stem]
+                if not np.allclose(clip,saved,rtol=1.e-6,atol=1.e-6):
+                    raise ValueError(stem+": camera could not be reproduced")
+            raster=Raster(size,clip,view)
+            clipped=[]
+            for name,part in parts.items():
+                raster.draw(part)
+                if name in focus:
+                    coords=part[0]@clip[:3,:3].T+clip[:3,3]
+                    if np.abs(coords).max()>1.0001:
+                        clipped.append(name)
+            obj=raster.save(root,stem)
+            row=dict(id=stem,group=pose["id"],pose=pose.get("pose",pose["id"]),frame=pose["frame"],
+                     angle=s["angle"],pitch=s.get("pitch",0.),size=size,projection="ORTHO",
+                     camera="Ink."+s["id"],clip_from_world=clip.tolist(),clipped=clipped,
+                     pose_controls=pose.get("keys",{}),model_sha256=model_sha,mask_ids=live_labels,
+                     image=stem+".png",mask=stem+"-mask.png",labels=stem+"-labels.png",
+                     wire=stem+"-wire.png",clay=stem+"-clay.png")
+            if cfg.get("runs",True):
+                row["runs"]=stem+"-runs.json"
+                save(root/row["runs"],dict(width=size[0],height=size[1],frame=pose["frame"],
+                    clip_from_world=clip.tolist(),ids=ids,rows=encode(obj),pose_controls=pose.get("keys",{}),
+                    model_sha256=model_sha,source_type=source.suffix.lower()),compact=True)
+            stage.render.filepath=str(root/row["image"])
+            ok=bpy.ops.render.render(write_still=True,scene=stage.name)
+            if "FINISHED" not in ok or not (root/row["image"]).is_file():
+                raise RuntimeError(stem+": colour render failed")
+            row["sha256"]={k:hashed(root/row[k]) for k in ("image","mask","labels","clay","wire")}
+            if row.get("runs"):
+                row["sha256"]["runs"]=hashed(root/row["runs"])
+            rows.append(row)
+        for tmp in copies:
+            mesh=tmp.data
+            bpy.data.objects.remove(tmp,do_unlink=True)
+            bpy.data.meshes.remove(mesh)
+        for key,old,_ in restore:
+            key.value=old
+        del parts
+    save(root/"rig.json",dict(schema="ink-rig-1",settings=cfg,fit=locked,rig_hash=digest([cfg,locked]),
+                             matrices={v["id"]:v["clip_from_world"]for v in rows}))
+    save(root/"job.json",dict(revision=args.revision or root.name,views=rows))
+    if source!=source.resolve() or hashed(source)!=model_sha:
+        raise RuntimeError("Source changed during capture. Repeat in a new folder.")
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model",type=Path)
+    parser.add_argument("out",type=Path)
+    parser.add_argument("--revision")
+    options=parser.add_mutually_exclusive_group()
+    options.add_argument("--settings",type=Path)
+    options.add_argument("--match",type=Path)
+    options.add_argument("--inventory",action="store_true")
+    args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    src=args.model.resolve()
+    original=opened(src)
+    review(src,original,inventory(original),args)

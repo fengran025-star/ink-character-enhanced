@@ -1,0 +1,12 @@
+dist/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+**/work/
+*.blend*
+*.glb
+*.hairmesh
+.env*
+.DS_Store
+Thumbs.db

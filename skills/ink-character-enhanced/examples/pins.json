@@ -1,0 +1,26 @@
+{
+  "object": "Head",
+  "mask": "Adjust",
+  "keep": [
+    "Keep"
+  ],
+  "pose": "neutral",
+  "frame": 1,
+  "key": "Candidate_01",
+  "snap_px": 2.5,
+  "occlusion_mm": 0.4,
+  "landmarks": {
+    "eye_L": 112,
+    "eye_R": 156,
+    "bridge": 283
+  },
+  "pins": [
+    {
+      "name": "tip",
+      "vertex": 287,
+      "radius_mm": 9
+    }
+  ],
+  "max_mm": 1.2,
+  "max_condition": 12
+}

@@ -1,0 +1,107 @@
+{
+  "revision": "sketch-a",
+  "method": "pose",
+  "focus": {
+    "view": "front",
+    "point": "chin"
+  },
+  "views": [
+    {
+      "id": "front",
+      "group": "calm",
+      "pose": "neutral",
+      "angle": 0,
+      "pitch": 0,
+      "frame": 1,
+      "camera": "Front",
+      "lens": 70,
+      "projection": "PERSP",
+      "size": [
+        820,
+        900
+      ],
+      "reference_size": [
+        410,
+        450
+      ],
+      "scale_pair": [
+        "eye_L",
+        "eye_R"
+      ],
+      "protect": true,
+      "marks": {
+        "eye_L": {
+          "role": "fit",
+          "ref": [
+            145,
+            186
+          ],
+          "shot": [
+            289,
+            374
+          ]
+        },
+        "eye_R": {
+          "role": "fit",
+          "ref": [
+            265,
+            186
+          ],
+          "shot": [
+            529,
+            373
+          ]
+        },
+        "bridge": {
+          "role": "fit",
+          "ref": [
+            205,
+            233
+          ],
+          "shot": [
+            409,
+            465
+          ]
+        },
+        "chin": {
+          "role": "check",
+          "ref": [
+            205,
+            310
+          ],
+          "shot": [
+            410,
+            634
+          ]
+        },
+        "mouth": {
+          "role": "check",
+          "ref": [
+            205,
+            265
+          ],
+          "shot": [
+            410,
+            532
+          ]
+        },
+        "tip": {
+          "role": "edit",
+          "ref": [
+            205,
+            244
+          ],
+          "shot": [
+            409,
+            490
+          ],
+          "confidence": 0.92
+        }
+      },
+      "source": {
+        "kind": "provided",
+        "use": "shape"
+      }
+    }
+  ]
+}

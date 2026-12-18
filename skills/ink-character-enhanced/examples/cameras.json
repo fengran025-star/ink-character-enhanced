@@ -1,0 +1,93 @@
+{
+  "protocol": "studio",
+  "shots": [
+    {
+      "key": "full",
+      "action": "neutral",
+      "deg": 0,
+      "pitch": 0,
+      "t": 0.239,
+      "cy": 0.758,
+      "cz": 0.012,
+      "span": 1.715,
+      "distance": 3.96,
+      "width": 1024,
+      "height": 2048
+    },
+    {
+      "key": "diagonal",
+      "action": "stand",
+      "deg": -36,
+      "pitch": 3,
+      "t": 0.239,
+      "cy": 0.753,
+      "cz": 0.012,
+      "span": 1.715,
+      "distance": 3.96,
+      "width": 1024,
+      "height": 2048
+    },
+    {
+      "key": "back",
+      "action": "neutral",
+      "deg": 156,
+      "pitch": 1,
+      "t": 0.239,
+      "cy": 0.757,
+      "cz": 0.012,
+      "span": 1.715,
+      "distance": 3.96,
+      "width": 1024,
+      "height": 2048
+    },
+    {
+      "width": 1344,
+      "height": 1344,
+      "key": "face",
+      "action": "neutral",
+      "t": 0.239,
+      "deg": 0,
+      "pitch": 1,
+      "span": 0.558,
+      "cy": 1.287,
+      "cz": 0.026
+    },
+    {
+      "width": 1344,
+      "height": 1344,
+      "key": "three",
+      "action": "stand",
+      "t": 0.239,
+      "deg": -36,
+      "pitch": 4,
+      "span": 0.565,
+      "cy": 1.283,
+      "cz": 0.028
+    },
+    {
+      "width": 1344,
+      "height": 1344,
+      "key": "profile",
+      "action": "neutral",
+      "t": 0.239,
+      "deg": 90,
+      "pitch": 1,
+      "span": 0.566,
+      "cy": 1.282,
+      "cz": 0.017
+    },
+    {
+      "width": 1344,
+      "height": 1344,
+      "key": "laughFinal",
+      "action": "desk",
+      "t": 8.25,
+      "deg": 27,
+      "pitch": 6,
+      "span": 0.516,
+      "cy": 1.014,
+      "cx": -0.05,
+      "cz": 0.15
+    }
+  ]
+}

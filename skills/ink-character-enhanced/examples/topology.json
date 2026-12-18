@@ -1,0 +1,34 @@
+{
+  "objects": [
+    {
+      "name": "Head",
+      "loops": [
+        "EyeLoop.L",
+        "EyeLoop.R"
+      ],
+      "closed": true,
+      "strict": true
+    },
+    {
+      "name": "Sleeve",
+      "closed": false,
+      "binding": {
+        "modifier": "Armature",
+        "region": "Elbow",
+        "max_influences": 4,
+        "tolerance": 0.002
+      },
+      "deformation": {
+        "frames": [
+          1,
+          12,
+          24
+        ],
+        "ratio": [
+          0.65,
+          1.45
+        ]
+      }
+    }
+  ]
+}

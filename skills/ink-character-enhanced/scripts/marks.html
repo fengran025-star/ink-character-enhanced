@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
+<title>Ink Character · 角色标点</title>
+<style>
+*{box-sizing:border-box}html{font:15px/1.55 system-ui,sans-serif;background:#101c27;color:#e7edf2;max-width:1480px;margin:auto;padding:22px}header,nav,.row,label{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header{justify-content:space-between}h1{font-size:22px;margin:0}button,input,select{background:#1f3444;color:inherit;border:1px solid #446076;border-radius:6px;font:inherit;padding:6px 10px;max-width:100%}button{cursor:pointer}button:hover,button:focus{border-color:#9ef4de}input[type=number]{width:88px}input[type=text]{width:130px}label{gap:6px}nav{margin:14px 0;padding:12px;background:#182a37;border-radius:10px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}article{min-width:0}canvas{margin-top:10px;width:100%;height:auto;display:block;cursor:crosshair;background:#223747;border-radius:4px;touch-action:none}p,small{color:#acbbc8}b,#status{color:#93e2d4}#save{background:#9be6ce;color:#102834;border-color:transparent;font-weight:600}#records{font:14px/1.7 ui-monospace,monospace;white-space:pre-wrap}#list{display:flex;gap:4px;flex-wrap:wrap}.pick{background:#aadfda;color:#172e35}button:disabled{opacity:.45}#alert{color:#ffb88e}input[type=file]{width:228px}section{padding:10px 0}footer{font-size:14px}@media(max-width:690px){html{padding:10px}main{grid-template-columns:1fr}nav{padding:9px}}
+</style>
+<header><h1>角色标点</h1><div class="row"><label>版本<input type="text" id="revision" value="v01"></label><button id="add">保存机位</button><button id="save">导出 job.json</button></div></header>
+<p>两张图各点一次。重复点同一张图可修正位置。优先选分散、可见的稳定点，另留独立验收点。遮挡时跳过。所有文件都留在本机。</p>
+<nav>
+<label>可选机位表<input type="file" id="load" accept=".json"></label>
+<label>参考来源<select id="origin"><option value="provided">已有原图</option><option value="generated">AI 补图</option><option value="unknown">来源未核</option></select></label>
+<label>允许用途<select id="use"><option value="pending">还未确认</option><option value="shape">用于定形</option><option value="pose">只借动作</option><option value="reject">弃用</option></select></label>
+<label>机位<input id="view" type="text" value="front"></label>
+<label>姿势<input id="pose" type="text" value="neutral"></label>
+<label>相机<input id="cam" type="text" placeholder="可选"></label>
+<label>焦距 mm<input type="number" id="lens" min="0" step="any" placeholder="可选"></label>
+<label>帧<input type="number" id="frame" step="1" placeholder="可选"></label>
+<label>水平角<input type="number" id="angle" step="any" placeholder="未知"></label>
+<label>俯仰角<input type="number" id="pitch" step="any" placeholder="未知"></label>
+<label><input type="checkbox" id="protect">保护机位</label>
+</nav>
+<div id="list"></div>
+<nav>
+<label>点名<input id="name" type="text" value="eye_L"></label>
+<select id="role" aria-label="用途"><option value="fit">定位</option><option value="check">验收</option><option value="edit">修形</option></select>
+<label>可信度<input type="number" min="0" max="1" step=".05" value="1" id="weight"></label>
+<button id="commit">记点</button><button id="discard">清除当前点</button><button id="fresh">新机位</button>
+</nav>
+<main>
+<article><label>参考图<input type="file" accept="image/png,image/jpeg,image/webp" id="refFile"></label><canvas id="ref" width="540" height="326"></canvas></article>
+<article><label>当前图<input type="file" accept="image/png,image/jpeg,image/webp" id="shotFile"></label><canvas id="shot" width="540" height="326"></canvas></article>
+</main>
+<div id="status" role="status"></div><div id="alert" role="alert"></div>
+<section id="records"></section>
+<footer>先选参考来源和已确认的用途。补图需用户逐张确认。先保存当前机位，再新增机位。有拍摄清单时先载入 job.json，当前图按文件名和摘要匹配。导出的标注文件与原图放在同一目录。多机位图片使用不同文件名。可以把同一张参考原图用于多个机位。机位表中的矩阵、分色图链接和未标注机位会保留。</footer>
+<script>
+const $=x=>document.getElementById(x)
+const points=[['eye_L','fit'],['eye_R','fit'],['bridge','fit'],['nose','check'],['chin','check'],['lip_L','check'],['lip_R','check'],['hairline','check']]
+const colors={fit:'#53f2d2',check:'#ffbd59',edit:'#fb7d99'}
+const all=new Map(), images={}, keys=['ref','shot']
+let marks=new Map(), current={}, dirty=false, base=null, bound=null
+const camFields={pose:'pose',view:'id',cam:'camera',frame:'frame',angle:'angle',pitch:'pitch',lens:'lens'}
+$('load').onchange=async()=>{
+ try{
+  if(dirty||all.size||images.ref||images.shot)throw Error('先导出当前工作，刷新页面后再载入机位表。')
+  const file=$('load').files[0]
+  if(!file)return
+  const doc=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+  if(!Array.isArray(doc.views)||!doc.views.length||new Set(doc.views.map(v=>v.id)).size!==doc.views.length||doc.views.some(v=>!v.id||!v.sha256?.image||!v.image))throw Error('请选择含图片摘要和图号的拍摄清单。')
+  base=doc
+  $('revision').value=doc.revision
+  for(const key of Object.keys(camFields))$(key).disabled=true
+  $('save').textContent='导出 annotated.json'
+  problem('已载入 '+doc.views.length+' 个机位。请选择对应的当前图。')
+ }catch(e){problem(e.message)}
+}
+const problem=t=>$('alert').textContent=t
+function show(){
+ for(const k of keys){
+   const canvas=$(k), ctx=canvas.getContext('2d'), photo=images[k]
+   ctx.clearRect(0,0,canvas.width,canvas.height)
+   if(!photo)continue
+   ctx.drawImage(photo.img,0,0)
+   const r=Math.max(3,canvas.width/110)
+   function dot(p,text,color){
+     if(!p)return
+     const [x,y]=p
+     ctx.lineWidth=r*.26;ctx.strokeStyle='#132131';ctx.beginPath()
+     ctx.arc(x,y,r*.7,0,Math.PI*2);ctx.stroke()
+     ctx.lineWidth=r*.15;ctx.strokeStyle=color;ctx.stroke()
+     ctx.fillStyle=color;ctx.fillRect(x-r*.12,y-r*.12,r*.24,r*.24)
+     ctx.font='bold '+r*1.7+'px sans-serif';ctx.strokeStyle='#152638'
+     ctx.strokeText(text,x+r,y-r);ctx.fillText(text,x+r,y-r)
+   }
+   for(const [name,v] of marks)if(name!==$('name').value||!current[k])dot(v[k],name,colors[v.role])
+   dot(current[k],$('name').value,'white')
+ }
+ $('list').replaceChildren()
+ const choices=new Map([...points,...Array.from(marks,([n,v])=>[n,v.role])])
+ for(const [name,role] of choices){
+   const b=document.createElement('button')
+   b.type='button';b.textContent=(marks.has(name)?'✓ ':'')+name
+   if(name===$('name').value)b.className='pick'
+   b.onclick=()=>{current={};$('name').value=name;$('role').value=role;$('weight').value=marks.get(name)?.confidence??1;show()}
+   $('list').append(b)
+ }
+ $('records').textContent=Array.from(marks,([n,v])=>[n,v.role,v.ref.join(','),'→',v.shot.join(',')].join('  ')).join('\n')
+ $('status').textContent='已记 '+marks.size+' 点　已存机位 '+([...all.keys()].join('、')||'无')+'　'+keys.map(k=>current[k]?current[k].join(','):'—').join(' → ')
+}
+for(const k of keys){
+ $(k+'File').onchange=async()=>{
+   const file=$(k+'File').files[0]
+   if(!file)return
+   try{
+     if(marks.size){throw new Error('请先保存机位，再新建。')}
+     const img=await createImageBitmap(file,{imageOrientation:'from-image'})
+     const sig=crypto.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join(''):null
+     if(file!==$(k+'File').files[0]){img.close();return}
+     if(k==='shot'&&base){
+       const candidates=base.views.filter(v=>v.image===file.name&&v.sha256.image===sig&&v.size[0]===img.width&&v.size[1]===img.height)
+       if(candidates.length!==1){img.close();throw Error('此图与拍摄清单的文件名、尺寸或摘要不匹配。')}
+       bound=candidates[0]
+       for(const [id,key]of Object.entries(camFields))$(id).value=bound[key]??''
+       $('protect').checked=!!bound.protect
+     }
+     if(images[k])images[k].img.close()
+     if(k==='ref')$('use').value='pending'
+     images[k]={img,name:file.name,hash:sig,size:[img.width,img.height]}
+     $(k).width=img.width;$(k).height=img.height;current={};dirty=true;problem('');show()
+   }catch(e){problem(e.message)}
+ }
+ $(k).onpointerdown=e=>{
+   if(!images[k])return
+   const rect=$(k).getBoundingClientRect()
+   current[k]=[(e.clientX-rect.left)/rect.width*$(k).width,(e.clientY-rect.top)/rect.height*$(k).height].map(v=>Math.round(v*100)/100)
+   dirty=true;problem('');show()
+ }
+}
+const safe=n=>/^[\p{L}\p{N}_\-.]{1,72}$/u.test(n)
+$('commit').onclick=()=>{
+ const name=$('name').value.trim(),w=Number($('weight').value)
+ if(!safe(name)||!current.ref||!current.shot||!(w>0&&w<=1)){problem('需填写点名、可信度和两处坐标。');return}
+ marks.set(name,{...current,role:$('role').value,confidence:w})
+ current={};dirty=true;problem('')
+ const next=points.find(([p])=>!marks.has(p))
+ $('name').value=next?.[0]||'';$('role').value=next?.[1]||'check';$('weight').value=1;show()
+}
+$('discard').onclick=()=>{marks.delete($('name').value);current={};dirty=true;show()}
+$('name').oninput=()=>{current={};show()}
+for(const id of ['pose','cam','frame','angle','pitch','protect','view','origin','use','lens'])$(id).oninput=()=>{dirty=true}
+function add(){
+ const id=$('view').value.trim()
+ if(!safe(id)||Object.keys(current).length||!marks.size||!images.shot||!images.ref){problem('检查机位名和两张图，并先记下或清除当前点。');return false}
+ if($('lens').value!==''&&!(Number($('lens').value)>0)){problem('焦距应为正值。');return false}
+  if(!Number.isInteger(Number($('frame').value))){problem('帧号须为整数。');return false}
+ if(!images.shot.hash||!images.ref.hash){problem('需要支持本地 SHA-256 的浏览器。');return false}
+ if(images.shot.name===images.ref.name){problem('请给参考和当前图使用不同文件名。');return false}
+ if(base&&bound?.id!==id){problem('当前图尚未匹配。');return false}
+ const row={...bound,id,source:{kind:$('origin').value,use:$('use').value},pose:$('pose').value,group:$('pose').value,camera:$('cam').value,protect:$('protect').checked,reference:images.ref.name,image:images.shot.name,size:images.shot.size,reference_size:images.ref.size,marks:Object.fromEntries(marks)}
+ if(images.shot.hash&&images.ref.hash)row.sha256={...bound?.sha256,reference:images.ref.hash,image:images.shot.hash}
+ if(row.source.kind==='generated'&&row.source.use==='shape')row.source.approved_sha256=images.ref.hash
+ if(bound)row.group=bound.group??bound.pose
+ for(const key of ['angle','pitch','frame','lens'])if($(key).value!=='')row[key]=Number($(key).value)
+ for(const v of all.values())if(v.id!==id){
+   for(const a of ['image','reference'])for(const b of ['image','reference'])
+     if(v[a]===row[b]&&v.sha256?.[a]!==row.sha256?.[b]){problem('不同图片文件重名，请先改名。');return false}
+ }
+ all.set(id,row);dirty=false
+ problem(row.source.use==='shape'?'':'已记录用途。此图不会用于定形。')
+ show();return true
+}
+$('add').onclick=add
+$('fresh').onclick=()=>{
+ if(dirty){problem('先保存机位，再新建。');return}
+ for(const k of keys){
+   images[k]?.img.close();delete images[k];$(k+'File').value='';$(k).width=540;$(k).height=326
+ }
+ bound=null;current={};marks=new Map();$('view').value='view_'+(all.size+1);$('name').value='eye_L'
+ for(const id of ['frame','angle','pitch','cam','lens'])$(id).value=''
+ $('use').value='pending';$('origin').value='provided';$('protect').checked=false;$('role').value='fit';problem('');show()
+}
+$('save').onclick=()=>{
+ if(dirty&&!add())return
+ if(!all.size||!$('revision').value.trim()){problem('至少保存一个机位，填写版本名。');return}
+ const file=new Blob([JSON.stringify({...base,revision:$('revision').value,views:base?base.views.map(v=>all.get(v.id)??v):[...all.values()]},null,2)],{type:'application/json'})
+ const a=document.createElement('a');a.download=base?'annotated.json':'job.json';a.href=URL.createObjectURL(file);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+show()
+</script>
+</html>

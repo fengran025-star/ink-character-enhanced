@@ -1,0 +1,20 @@
+{
+  "views": [
+    {
+      "id": "ref-front",
+      "crown": null,
+      "chin": null,
+      "floor": null,
+      "headL": null,
+      "headR": null,
+      "shoulderL": null,
+      "shoulderR": null,
+      "eye": null,
+      "elbow": null,
+      "wrist": null,
+      "waist": null,
+      "hem": null,
+      "knee": null
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "needs": [
+    {
+      "id": "shape-front",
+      "purpose": "shape",
+      "match": {
+        "view": "front"
+      }
+    },
+    {
+      "id": "shape-left34",
+      "purpose": "shape",
+      "match": {
+        "view": "left34"
+      }
+    },
+    {
+      "id": "shape-right34",
+      "purpose": "shape",
+      "match": {
+        "view": "right34"
+      }
+    },
+    {
+      "id": "shape-left",
+      "purpose": "shape",
+      "match": {
+        "view": "left"
+      }
+    },
+    {
+      "id": "shape-right",
+      "purpose": "shape",
+      "match": {
+        "view": "right"
+      }
+    },
+    {
+      "id": "shape-back",
+      "purpose": "shape",
+      "match": {
+        "view": "back"
+      }
+    },
+    {
+      "id": "laugh",
+      "purpose": "pose",
+      "match": {
+        "expression": "laugh"
+      }
+    },
+    {
+      "id": "front-all",
+      "purpose": "shape",
+      "match": {
+        "area": "full",
+        "costume": "uniform",
+        "view": "front"
+      }
+    },
+    {
+      "id": "desk",
+      "purpose": "pose",
+      "match": {
+        "pose": "desk"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "source01",
+      "path": "refs/front.png",
+      "kind": "provided",
+      "use": "shape",
+      "view": "front",
+      "area": "portrait",
+      "expression": "neutral"
+    },
+    {
+      "id": "candidate02",
+      "path": "refs/right34.png",
+      "kind": "generated",
+      "use": "pending",
+      "view": "right34",
+      "area": "portrait",
+      "expression": "neutral"
+    }
+  ]
+}

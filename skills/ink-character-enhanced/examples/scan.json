@@ -1,0 +1,105 @@
+{
+  "revision": "v01",
+  "views": [
+    {
+      "id": "turn58",
+      "group": "smile",
+      "size": [
+        1024,
+        1024
+      ],
+      "angle": 58,
+      "pitch": 0,
+      "mask": "id58.png",
+      "image": "c58.png",
+      "wire": "w58.png",
+      "clay": "g58.png",
+      "flat": "f58.png",
+      "scan": {
+        "hair": [
+          1,
+          2,
+          3
+        ],
+        "figure": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "iris": [
+          6
+        ],
+        "sweep": "smile_near",
+        "light_pair": [
+          [
+            7
+          ],
+          [
+            8
+          ]
+        ],
+        "light_limit": 8
+      }
+    },
+    {
+      "id": "turn59",
+      "group": "smile",
+      "size": [
+        1024,
+        1024
+      ],
+      "angle": 59,
+      "pitch": 0,
+      "mask": "id59.png",
+      "scan": {
+        "hair": [
+          1,
+          2,
+          3
+        ],
+        "figure": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "iris": [
+          6
+        ],
+        "sweep": "smile_near"
+      }
+    },
+    {
+      "id": "turn60",
+      "group": "smile",
+      "size": [
+        1024,
+        1024
+      ],
+      "angle": 60,
+      "pitch": 0,
+      "mask": "id60.png",
+      "scan": {
+        "hair": [
+          1,
+          2,
+          3
+        ],
+        "figure": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "iris": [
+          6
+        ],
+        "sweep": "smile_near"
+      }
+    }
+  ]
+}

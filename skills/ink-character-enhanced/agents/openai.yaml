@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ink Character · 二次元角色建模"
+  short_description: "用多角度参考建立角色，检查脸型、表情、发束和动作，保护已认可的画面"
+  default_prompt: "使用 $ink-character-enhanced，先告诉我怎样按图号或圈画反馈，再盘点各个角度的参考。根据这个角色建立独立参数。若需补图，按我的指令生成并逐张等我确认用途。再处理当前最影响辨识度的一处问题。"
