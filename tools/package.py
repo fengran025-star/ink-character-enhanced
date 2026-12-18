@@ -92,6 +92,7 @@ FILES = [
     "scripts/registration.mjs",
     "scripts/response.py",
     "scripts/review.mjs",
+    "scripts/scope.py",
     "scripts/silhouette.py",
     "scripts/studio.py",
     "scripts/surface.py",
@@ -99,7 +100,7 @@ FILES = [
     "scripts/trace.html",
     "scripts/transport.py"
 ]
-META = ["README.md", "README_EN.md", "NOTICE.md", "LICENSE", ".gitignore", ".gitattributes",
+META = ["CHANGELOG.md", "README.md", "README_EN.md", "NOTICE.md", "LICENSE", ".gitignore", ".gitattributes",
         "ink.py", "tools/install.py", "tools/package.py"]
 
 
@@ -129,6 +130,10 @@ def build():
     single = {k:content(src+k) for k in FILES}
     repo.update({src+k:v for k,v in single.items()})
     single["LICENSE"], single["NOTICE.md"] = repo["LICENSE"], repo["NOTICE.md"]
+    checksum=dist/"SHA256SUMS.txt"
+    if checksum.is_symlink() or checksum.resolve().parent!=dist.resolve():
+        raise ValueError("Use a local checksum path")
+    sums=[]
     for name, files in [("repo",repo),("skill",single)]:
         dest = dist/f"{SKILL}-{name}.zip"
         if dest.is_symlink() or dest.resolve().parent!=dist.resolve():
@@ -139,7 +144,10 @@ def build():
                 item.create_system = 3
                 item.external_attr = 0o100644 << 16
                 output.writestr(item, data, compress_type=ZIP_DEFLATED, compresslevel=8)
-        print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
+        sums.append(hashlib.sha256(dest.read_bytes()).hexdigest()+"  "+dest.name)
+        print(sums[-1])
+    with checksum.open("w",encoding="utf-8",newline="\n") as stream:
+        stream.write("\n".join(sums)+"\n")
 
 
 if __name__ == "__main__":

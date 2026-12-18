@@ -1,8 +1,10 @@
 # Ink Character · Anime character modeling
 
-[简体中文](README.md) ｜ **English**　　 [Original](https://github.com/fengran025-star/ink-character-original) ｜ **Enhanced 0.2.0**
+[简体中文](README.md) ｜ **English**　　 [Original](https://github.com/fengran025-star/ink-character-original) ｜ **Enhanced 0.2.1**
 
 An AI agent skill for building editable character drafts from references and refining Blender or GLB models. Compare faces, expressions, hair and motion from the same poses and cameras.
+
+[Standalone skill](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.1/ink-character-enhanced-skill.zip) · [Toolkit with installer](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.1/ink-character-enhanced-repo.zip) · [SKILL.md](skills/ink-character-enhanced/SKILL.md) · [Tool index](skills/ink-character-enhanced/references/tools.md)
 
 <!-- local-gallery:start -->
 [![Takagi in school uniform, with matching full-length, three-quarter and laughing views in color, wireframe and clay](gallery/showcase.png)](gallery/showcase.png)
@@ -27,7 +29,7 @@ Measure both outer edges at successive heights. Leave occluded points blank and 
 </details>
 
 <!-- local-gallery:end -->
-[Standalone skill](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-skill.zip) · [Toolkit with installer](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-repo.zip) · [SKILL.md](skills/ink-character-enhanced/SKILL.md) · [Tool index](skills/ink-character-enhanced/references/tools.md)
+**[0.2.1 changes](CHANGELOG.md)** · Check capture membership, skip occluded boundaries and compare measured proportions with draft controls. The agent still needs to refine each character from its own references.
 
 ## Give your agent a task
 

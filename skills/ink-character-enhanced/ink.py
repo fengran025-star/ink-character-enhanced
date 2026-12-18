@@ -94,13 +94,9 @@ def run(name,argv,*,blender=False):
         raise SystemExit(result.returncode)
 
 
-def manifest(directory):
-    return json.loads((directory/"job.json").read_text(encoding="utf-8-sig"))
-
-
 def capture(a):
     opts=[a.model,a.out]
-    for name in ("revision","settings","match","device","framing"):
+    for name in ("revision","settings","match","device","framing","scope"):
         value=getattr(a,name)
         if value is not None:
             opts.extend(["--"+name,value])
@@ -110,7 +106,10 @@ def capture(a):
         job=a.out/"job.json"
         report=a.out/"review"
         run("guide",[job,report])
-        ids=[v["id"] for v in manifest(a.out)["views"]][:6]
+        result=json.loads((report/"report.json").read_text(encoding="utf-8"))
+        if result["decision"] in {"hold","revert","change_method"} or any(e["priority"]<=1 for e in result["events"]):
+            raise SystemExit("Board withheld. See "+str(report/"next.md"))
+        ids=[v["id"] for v in result["views"]][:6]
         run("board",[job,report/"report.json",a.out/"board.png",*ids])
         print("Board",a.out/"board.png")
 
@@ -139,6 +138,7 @@ def main():
     choice.add_argument("--settings",type=Path)
     choice.add_argument("--match",type=Path)
     take.add_argument("--device",choices=["auto","cpu","optix","cuda","metal","hip","oneapi"])
+    take.add_argument("--scope",choices=["auto","fixed"],help="Resolve legacy rig selection when matching")
     take.add_argument("--framing",choices=["first","all"])
     take.add_argument("--revision")
     take.add_argument("--board",action="store_true",help="Also compose a sheet with up to six views")
@@ -177,6 +177,8 @@ def main():
         else:
             ap.error("Choose a .glb or .blend file")
     elif args.cmd=="capture":
+        if args.scope and not args.match:
+            ap.error("--scope requires a legacy --match rig")
         if args.match and args.framing:
             ap.error("--match retains the saved framing")
         capture(args)

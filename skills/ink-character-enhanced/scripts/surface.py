@@ -13,9 +13,10 @@ from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from guide import read,local,hashed
 from pins import matrix
+from scope import trees,nearest
 
 
-def project(scene,deps,inverse,uv,target,mm,offset):
+def project(group,inverse,uv,target,mm,offset):
     x,y=uv
     if not (0<=x<=1 and 0<=y<=1):
         return None,"outside"
@@ -25,9 +26,10 @@ def project(scene,deps,inverse,uv,target,mm,offset):
     origin=world(-1)
     end=world(1)
     ray=end-origin
-    ok,q,normal,_,obj,_=scene.ray_cast(deps,origin,ray.normalized(),distance=ray.length)
-    if not ok or not obj or obj.name!=target:
+    hit=nearest(group,origin,ray.normalized(),ray.length)
+    if hit is None or hit[1]!=target:
         return None,"hidden_or_miss"
+    q,normal=hit[2:]
     if normal.dot(ray)>0:
         normal=-normal
     return list(q+normal.normalized()*(offset/mm)),"visible"
@@ -77,6 +79,9 @@ def main(s):
     if design.get("frame_sha256",v["sha256"]["image"])!=v["sha256"]["image"]:
         raise ValueError("This drawing was made on a different image")
     deps=bpy.context.evaluated_depsgraph_get()
+    group=trees(scene,deps,v,h,{})
+    if s.target not in group:
+        raise ValueError("Target was excluded from capture")
     inverse=np.linalg.inv(matrix(scene,deps,v)[0])
     items=[]
     for path in design["paths"]:
@@ -87,7 +92,7 @@ def main(s):
         points=[]
         gaps=[]
         for j,uv in enumerate(path["uv"]):
-            pt,status=project(scene,deps,inverse,uv,s.target,mm,s.lift)
+            pt,status=project(group,inverse,uv,s.target,mm,s.lift)
             points.append(pt)
             if pt is None:
                 gaps.append([j,status])

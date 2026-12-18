@@ -14,6 +14,8 @@ from mathutils import Matrix,Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from camera_match import compatible
+from scope import fingerprint
+from guide import capture_digest as stamp
 from guide import read,digest,hashed,ID
 from glb import inspect
 from raster import Raster,encode,geometry
@@ -64,19 +66,49 @@ def inventory(scene):
             "frame_range":[scene.frame_start,scene.frame_end]}
 
 
-def selected(cfg,catalog):
-    ids=cfg.get("include")
-    if ids is None:
-        ids=sorted(k for k,v in catalog["objects"].items() if v["visible"])
-    if not ids or len(set(ids))!=len(ids):
-        raise ValueError("Select at least one unique visible object")
-    for name in ids:
-        if not catalog["objects"][name]["visible"]:
-            raise ValueError(name+": not visible in the active view layer and render")
-    focus=cfg.get("focus",ids)
-    if not focus or not set(focus)<=set(ids):
+def selected(cfg,catalog,baseline,override):
+    objects=catalog["objects"]
+    visible={k for k,v in objects.items() if v["visible"]}
+    prior=set(cfg.get("include") or [])
+    before=cfg.get("known_visible")
+    legacy=baseline and cfg.get("selection","legacy")=="legacy"
+    if override and not legacy:
+        raise ValueError("--scope is only for ambiguous legacy rigs")
+    if legacy and not override and visible!=prior:
+        raise ValueError("Legacy rig scope unknown. Choose --scope auto or --scope fixed. Outside old list: "+
+                         repr(sorted(visible-prior))+" missing: "+repr(sorted(prior-visible)))
+    mode=(override or cfg.get("selection","legacy")) if baseline else (
+        "auto" if cfg.get("include") is None else "fixed")
+    if mode not in {"auto","fixed","legacy"}:
+        raise ValueError("Invalid selection mode")
+    names=sorted(visible) if mode=="auto" else cfg.get("include")
+    if not names or len(set(names))!=len(names):
+        raise ValueError("Select a nonempty unique object list")
+    lost=(prior if baseline else set(names))-visible
+    if lost:
+        raise ValueError("Captured objects removed, renamed or hidden: "+repr(sorted(lost))+
+                         ". Review IDs and capture a new baseline.")
+    auto_focus=cfg.get("auto_focus",cfg.get("focus") is None)
+    if legacy and override=="auto" and set(cfg.get("focus",[]))==prior:
+        auto_focus=True
+    focus=names if auto_focus else cfg["focus"]
+    if not focus or not set(focus)<=set(names):
         raise ValueError("Choose visible focus objects from include")
-    return ids,focus
+    tracked={k:objects[k]["slots"] for k in cfg.get("slots",{}) if k in objects}
+    if legacy and tracked:
+        print("Legacy rig lacks slot history. Verify mapped material labels:",tracked)
+    if baseline and cfg.get("slot_layout",tracked)!=tracked:
+        raise ValueError("Mapped material slots changed. Verify assignments and establish a new baseline.")
+    added=sorted(set(names)-prior) if baseline else []
+    delta=dict(added=added,excluded=sorted(visible-set(names)),
+               hidden=sorted(set(objects)-visible),
+               no_longer_visible=sorted(set(before or [])-visible),
+               newly_visible=sorted(visible-set(before)) if before is not None else [])
+    cfg.update(include=names,focus=focus,selection=mode,auto_focus=auto_focus,
+               known_visible=sorted(visible),slot_layout=tracked)
+    if any(delta.values()) or legacy:
+        print("Capture scope",mode,delta)
+    return names,focus,delta
 
 
 def orientation(s):
@@ -310,7 +342,9 @@ def snapshot(scene,stage,names,assigned,slots):
         table={int(i):k for i,k in slots.get(name,{}).items()}
         if any(i<0 or i>=len(mesh.materials) for i in table):
             raise ValueError(name+": check material slot indices")
-        parts[name]=geometry(mesh,tmp.matrix_world,assigned[name],table)
+        if not np.allclose(np.array(tmp.matrix_world),np.array(obj.matrix_world),rtol=1.e-6,atol=1.e-7):
+            raise ValueError(name+": snapshot transform differs from evaluated surface")
+        parts[name]=geometry(mesh,obj.matrix_world,assigned[name],table)
     return parts,copies
 
 
@@ -326,6 +360,8 @@ def assign(cfg,names):
     used.extend(ids.values())
     if any(type(i) is not int or not 1<=i<=65535 for i in used) or len(set(used))!=len(used):
         raise ValueError("Require separate positive object and slot IDs, up to 65535")
+    if len(names)-len(ids)>65535-len(used):
+        raise ValueError("No free labels for added objects. Review the ID table.")
     available=iter(sorted(set(range(1,65536))-set(used)))
     for name in names:
         if name not in ids:
@@ -372,8 +408,9 @@ def review(source,scene,catalog,args):
     if (not all(ID.fullmatch(k) and not k.endswith(".") for k in codes)
             or len(set(k.casefold() for k in codes))!=len(codes)):
         raise ValueError("Use short unique codes for poses and views")
-    names,focus=selected(cfg,catalog)
-    cfg["include"],cfg["focus"]=names,focus
+    scene.frame_set(poses[0]["frame"])
+    catalog=inventory(scene)
+    names,focus,delta=selected(cfg,catalog,baseline,args.scope)
     ids,slots=assign(cfg,names)
     stage=setup(cfg)
     device=(select_device(stage,cfg["device"]) if cfg["engine"]=="cycles" else
@@ -389,7 +426,14 @@ def review(source,scene,catalog,args):
     for pose in poses:
         restore=set_pose(scene,pose)
         stage.frame_set(pose["frame"])
+        visible=sorted(o.name for o in bpy.context.view_layer.objects
+                       if o.type in TYPES and o.visible_get() and not o.hide_render)
+        if visible!=cfg["known_visible"]:
+            raise ValueError(pose["id"]+": visibility changes across poses. Split the captures: "+
+                             repr(sorted(set(visible)^set(cfg["known_visible"]))))
         parts,copies=snapshot(scene,stage,names,ids,slots)
+        scope=dict(mode=cfg["selection"],ids=ids,slots=slots,delta=delta,
+                   geometry={name:fingerprint(part[0],part[1]) for name,part in parts.items()})
         if locked is None:
             locked=fit(parts,focus,shots,cfg["margin"],size)
         live_labels=sorted({int(k) for geo in parts.values() for k in np.unique(geo[5])})
@@ -404,7 +448,7 @@ def review(source,scene,catalog,args):
             clipped=[]
             for name,part in parts.items():
                 raster.draw(part)
-                if name in focus:
+                if name in focus or name in delta["added"]:
                     coords=part[0]@clip[:3,:3].T+clip[:3,3]
                     if np.abs(coords).max()>1.0001:
                         clipped.append(name)
@@ -415,10 +459,14 @@ def review(source,scene,catalog,args):
                      pose_controls=pose.get("keys",{}),model_sha256=model_sha,mask_ids=live_labels,
                      image=stem+".png",mask=stem+"-mask.png",labels=stem+"-labels.png",
                      wire=stem+"-wire.png",clay=stem+"-clay.png")
+            row["scope"]=scope
+            row["capture_hash"]=stamp(row)
+            if clipped:
+                print(stem,"Outside fixed framing",clipped)
             if cfg.get("runs",True):
                 row["runs"]=stem+"-runs.json"
                 save(root/row["runs"],dict(width=size[0],height=size[1],frame=pose["frame"],
-                    clip_from_world=clip.tolist(),ids=ids,rows=encode(obj),pose_controls=pose.get("keys",{}),
+                    clip_from_world=clip.tolist(),ids=ids,scope=scope,size=size,capture_hash=row["capture_hash"],rows=encode(obj),pose_controls=pose.get("keys",{}),
                     model_sha256=model_sha,source_type=source.suffix.lower()),compact=True)
             actual=color_pass(stage,root/row["image"],device)
             row["render"]={"engine":cfg["engine"],"device":actual,
@@ -447,6 +495,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model",type=Path)
     parser.add_argument("out",type=Path)
+    parser.add_argument("--scope",choices=("auto","fixed"))
     parser.add_argument("--revision")
     parser.add_argument("--device",choices=DEVICES)
     parser.add_argument("--framing",choices=("first","all"))

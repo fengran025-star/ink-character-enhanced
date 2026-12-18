@@ -29,6 +29,12 @@
 |头发|`contact.mjs`、`dynamics.mjs`、`silk.mjs`|肩、掌、桌、头部原点和运行时材质|
 |校服与动作|`blouse.py`、`blouse.mjs`、`dress.mjs`、`uniform.mjs`、`fingers.py`|原纸样、肢段长度、支点位置、布料与手势|
 
+### 选择工具
+
+- 直接处理不同角色的输入用 `refs / points / inspect / capture / review / compare`。输入图号和文件来自当前任务。
+- `draft / build`、`silhouette.py`、`pins.py` 需要当前角色的比例、截面或绑定。模板只说明字段。
+- `presets/studio` 中的控制网、眼部贴合、校服动作模块依赖特定图纸与运行时。没有配套工程时只参考其思路。历史姿势常量、布线阈值和尺寸不可直接作为新角色的验收标准。
+
 ## 1　参考图和候选图
 
 ```sh
@@ -95,7 +101,7 @@ blender --background --disable-autoexec lock.blend --python-exit-code 1 --python
 `pairs` 写对象名对，自己与自己检查单束，两个名字检查邻束。`frames` 写整数帧。`mm_per_unit` 默认按场景单位换算。采样评估后的三角形和世界变换，结束恢复帧号，不保存输入工程。只在可信工程中使用，依赖被禁用脚本的驱动器需另核动作。
 
 - `pairs` 输出为 BVH 命中对数，`segments` 是提取的相交段数量。`bounds_mm` 给世界范围。共面、相切和拆点情况单独回看。
-- 检查可见交线时再给 `"ids":{"A":1,"B":2},"passes":{"12":"locks12.json"}`。这里每个对象用独立正整数 ID，用 runs 转换。与第 2 节的四类掩码分开。有完整矩阵时读取它，否则使用活动相机、正方形像素、未裁切的同帧图，可附 `roi:[x0,y0,x1,y1]`。`visible:null` 表示无法给出投影判断。
+- 检查可见交线时再给 `"ids":{"A":1,"B":2},"passes":{"12":"locks12.json"}`。这里每个对象用独立正整数 ID，用 runs 转换。与第 2 节的四类掩码分开。可见性只接受 0.2.1 带范围和完整矩阵的同帧记录。`scope.py` 从这次实际拍摄的对象构造几何查询集合，可附 `roi:[x0,y0,x1,y1]`。`visible:null` 表示无法给出投影判断。
 - 运动检查增加 `"track":["A"],"anchor":"Shoulder"`。锚点是场景中跟随肩部的对象，单位缩放。用连续帧和稳定顶点顺序。前两帧没有二阶读数。`step_mm` 为最大单帧位移，`second_mm` 为二阶差分峰值，`rms_mm` 为二阶差分均方根。比较时帧率必须相同。
 
 `studio.py` 的 `-runs.json` 已带矩阵、对象 ID、来源文件摘要和帧号。传给 `passes` 后用同一个源文件。每帧一次检查使用一个投影。细节见[交线与深度](geometry.md)。检查直接导入的 GLB 可以用 `--model`，此时从空白后台启动，不能同时加载工程。

@@ -80,7 +80,9 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 python scripts/changes.py work/take01/job.json work/take02/job.json work/changed
 ```
 
-- 前一份用认可版。必须使用有限、满秩的 4×4 投影矩阵。逐项容差为 `1e-6 × (1 + max(|a|, |b|))`，仅消化浮点舍入。颜色通道另核渲染设备、引擎和样本信息。图号、姿势、角度、矩阵、帧、临时覆盖、尺寸须一致。`--match` 沿用原有对象清单及 ID。增加对象或改名后需给两版显式定义对应取景与对象范围，不能把缺失项当作已检查。
+- 前一份用认可版。必须使用有限、满秩的 4×4 投影矩阵。逐项容差为 `1e-6 × (1 + max(|a|, |b|))`，仅消化浮点舍入。颜色通道另核渲染设备、引擎和样本信息。图号、姿势、角度、矩阵、帧、临时覆盖、尺寸须一致。`--match` 保留原有镜头和已分配 ID。检查 `job.json` 各机位的 `scope.delta` 和 `clipped`。
+- 没指定 `include` 时按首个拍摄帧重新收集可见对象。新对象分配未用 ID，超出画幅会阻止展示。指定过 `include` 时只复拍清单内对象。`added / excluded / hidden / newly_visible / no_longer_visible` 分别记录新增入镜、范围外可见、隐藏、转为可见和不再可见的名称。视图层外的对象不在盘点范围。前后同名不能证明是同一个物件。已拍对象丢失、改名或隐藏，指定槽的布局变化，或多姿势间集合变化时停止。查清对应关系后统一重拍，必要时拆分动作。
+- 旧版 rig 不记录选择意图。可见集合相同时沿用并标注 legacy。不同则根据原设置加 `--scope auto` 或 `--scope fixed`，只与 `--match` 一起用。旧版没有槽布局记录，首轮需人工核对槽号。跨版本缺少范围记录时 `compare` 返回 `unknown_scope`，补拍两份再比较。`scope_changed` 表示像素相同但新增或排除了对象。
 - 先读 `changes.json`。identical 只指该通道图片字节相同，below_cutoff 只是没有超过所选像素门槛。changed 给出范围及像素数，优先给保护机位出图。missing、incompatible、different_projection 和 confirm_camera 先补证据。可选 `--channel clay`、`--channel wire` 或 `--channel flat`。`--cards 4` 控制图数，`--cutoff 12` 取 8 位最大通道差，光照噪声也会触发。
 - 图中依次是定位、认可版、候选版、半透明叠图。临近角度和另一侧仍要看。缺少投影矩阵的图只能在确认两次相机完全等效后加 `--confirm-camera`。程序无法判断镜头外的比例或未提供的姿势。
 

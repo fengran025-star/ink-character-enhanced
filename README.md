@@ -1,8 +1,10 @@
 # Ink Character · 二次元角色建模
 
-**简体中文** ｜ [English](README_EN.md)　　 [原版](https://github.com/fengran025-star/ink-character-original) ｜ **优化版 0.2.0**
+**简体中文** ｜ [English](README_EN.md)　　 [原版](https://github.com/fengran025-star/ink-character-original) ｜ **优化版 0.2.1**
 
 给能看图、运行本地工具的 AI 使用。从参考图起稿，也能接手 Blender 和 GLB 模型，按同一动作、同一机位修脸、表情和发束。
+
+[下载独立技能包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.1/ink-character-enhanced-skill.zip) · [下载含安装器的工具包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.1/ink-character-enhanced-repo.zip) · [SKILL.md](skills/ink-character-enhanced/SKILL.md) · [工具索引](skills/ink-character-enhanced/references/tools.md)
 
 <!-- local-gallery:start -->
 [![高木同学校服模型的全身、斜侧与闭眼笑，同机位的成图、网格和灰模](gallery/showcase.png)](gallery/showcase.png)
@@ -27,7 +29,7 @@
 </details>
 
 <!-- local-gallery:end -->
-[下载独立技能包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-skill.zip) · [下载含安装器的工具包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-repo.zip) · [SKILL.md](skills/ink-character-enhanced/SKILL.md) · [工具索引](skills/ink-character-enhanced/references/tools.md)
+**[0.2.1 更新](CHANGELOG.md)**　复拍会核对对象范围。标注时可跳过单侧遮挡。初稿会分别记录测量值和控制网读数。精细外观仍需 AI 根据每个角色的参考继续制作。
 
 ## 怎么用
 

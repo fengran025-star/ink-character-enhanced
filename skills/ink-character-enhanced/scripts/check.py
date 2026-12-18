@@ -6,8 +6,10 @@ import math
 from pathlib import Path
 import sys
 import bpy
-import numpy as np
 from mathutils import Vector
+import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from scope import nearest,trees
 from mathutils.bvhtree import BVHTree
 
 
@@ -85,26 +87,19 @@ def read_pass(file, deps, settings):
         raise ValueError("Run the check against the exact captured file")
     if data.get("pose_controls"):
         raise ValueError("Capture this expression as a saved animation frame before using scene ray checks")
-    if "clip_from_world" in data:
-        if data.get("frame")!=scene.frame_current:
-            raise ValueError("View frame mismatched")
-        clip=np.asarray(data["clip_from_world"],dtype=float)
-        if clip.shape!=(4,4) or not np.isfinite(clip).all():
-            raise ValueError("Projection matrix must be a finite 4x4 array")
-    else:
-        camera=scene.camera
-        if not camera or camera.data.type not in {"PERSP","ORTHO"}:
-            raise ValueError("An orthographic or perspective camera is required")
-        if scene.render.use_border or scene.render.pixel_aspect_x!=scene.render.pixel_aspect_y:
-            raise ValueError("Use uncropped frames with square pixels")
-        cam=camera.evaluated_get(deps)
-        projection=cam.calc_matrix_camera(deps,x=W,y=H)
-        clip=np.array(projection @ cam.matrix_world.normalized().inverted())
-    return img,clip,np.linalg.inv(clip),deps,settings,("clip_from_world" in data)
+    if not data.get("scope") or not data.get("clip_from_world"):
+        raise ValueError("Unknown capture membership. Recapture with 0.2.1 or omit passes.")
+    clip=np.asarray(data["clip_from_world"],dtype=float)
+    if data.get("size")!=[W,H] or data.get("ids")!=data.get("scope",{}).get("ids"):
+        raise ValueError("Unverified mask scope. Re-capture with 0.2.1 or omit passes for geometry-only checks.")
+    group=trees(scene,deps,data,settings.get("_source"),{})
+    if any(name not in group for pair in settings.get("pairs",[]) for name in pair):
+        raise ValueError("Visible seams require included objects with distinct object IDs")
+    return img,clip,np.linalg.inv(clip),group,settings,data["capture_hash"]
 
 
 def depth_test(points, ids, mm):
-    _,clip,inverse,deps,options,_=ids
+    _,clip,inverse,group,options,_=ids
     budget=options.get("ray_budget",768)
     slack=float(options.get("depth_slack_mm",.2))
     if type(budget) is not int or not 1<=budget<=100000 or not math.isfinite(slack) or slack<0:
@@ -125,12 +120,11 @@ def depth_test(points, ids, mm):
         if distance<1.e-9:
             unknown+=1
             continue
-        hit,loc,*_=bpy.context.scene.ray_cast(deps,Vector(origin),Vector(vec/distance),
-                                               distance=distance+slack/mm+1e-7)
-        if not hit:
+        hit=nearest(group,origin,vec/distance,distance+slack/mm+1e-7)
+        if hit is None or hit[1] is None:
             unknown+=1
             continue
-        gap=(distance-float(np.linalg.norm(np.array(loc)-origin)))*mm
+        gap=(distance-hit[0])*mm
         if gap>slack:
             hidden+=1
         elif gap>=-slack-1.e-4:
@@ -311,6 +305,7 @@ def inspect(job, folder):
                 summary["mask_sha256"]=hashlib.sha256(raw).hexdigest()
                 if ids[5]:
                     summary["projection"]=ids[1].tolist()
+                    summary["capture_hash"]=ids[5]
             for a, b in pairs:
                 row = crossings(cache[a], cache[b], mm, ids, (lookup.get(a), lookup.get(b)), job.get("roi"))
                 summary["checks"].append(dict(a=a, b=b, **row))
@@ -333,7 +328,6 @@ if __name__ == "__main__":
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.out.exists():
         raise FileExistsError(args.out)
-    sys.path.insert(0,str(Path(__file__).resolve().parent))
     from guide import hashed
     cfg=json.loads(args.spec.read_text(encoding="utf-8-sig"))
     if args.model:

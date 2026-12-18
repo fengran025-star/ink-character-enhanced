@@ -5,15 +5,16 @@ from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Vector
+
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from guide import read, local, hashed
 from pins import matrix, positive, project
+from scope import nearest,trees
 
 
-def visibility(scene,deps,cam,world,mm,tolerance):
+def visibility(group,target,cam,world,mm,tolerance):
     clip=cam[0]@np.r_[world,1.]
     ndc=clip[:2]/clip[3]
     if np.any(np.abs(ndc)>1):
@@ -24,10 +25,12 @@ def visibility(scene,deps,cam,world,mm,tolerance):
     length=np.linalg.norm(ray)
     if length<1.e-8:
         return "behind"
-    hit,location,*_=scene.ray_cast(deps,Vector(origin),Vector(ray/length),distance=length+tolerance/mm)
+    hit=nearest(group,origin,ray/length,length+tolerance/mm)
     if not hit:
         return "no_hit"
-    return "occluded" if (length-np.linalg.norm(np.asarray(location)-origin))*mm>tolerance else "surface"
+    if hit[1]!=target:
+        return "occluded" if (length-hit[0])*mm>tolerance else "ambiguous"
+    return "occluded" if (length-hit[0])*mm>tolerance else "surface"
 
 
 def attach(job, cfg, folder):
@@ -53,6 +56,7 @@ def attach(job, cfg, folder):
     mapping={**cfg.get("landmarks",{}),**pins}
     if any(not isinstance(i,int) or not 0<=i<len(mesh.data.vertices) for i in mapping.values()):
         raise ValueError("Bad vertex index")
+    cache={}
     # Image-space validation marks stay independent. Only bind fit and edit labels.
     for view in job["views"]:
         if view.get("pose")!=cfg["pose"] or view.get("frame")!=cfg["frame"]:
@@ -61,6 +65,9 @@ def attach(job, cfg, folder):
             continue
         if view.get("model_sha256",job["mesh_sha256"])!=job["mesh_sha256"]:
             raise ValueError("The saved view is from another model revision")
+        group=trees(scene,graph,view,job["mesh_sha256"],cache)
+        if mesh.name not in group:
+            raise ValueError(view["id"]+": edit target was excluded from capture")
         cam=matrix(scene,graph,view)
         for k in ("image","reference"):
             current=hashed(local(folder,view[k]))
@@ -72,17 +79,21 @@ def attach(job, cfg, folder):
                 continue
             if name in pins and mark["role"]!="edit":
                 raise ValueError(name+": mark edits separately from anchors")
+            if mark.get("shot") is None and mark.get("observed") is None:
+                mark["binding"]={"status":"unobserved"}
+                continue
             vertex=mapping[name]
             world=np.asarray(mesh.matrix_world@mesh.data.vertices[vertex].co,dtype=float)
             image,_=project(world,cam)
-            status=visibility(scene,graph,cam,world,scene.unit_settings.scale_length*1000,
+            status=visibility(group,mesh.name,cam,world,scene.unit_settings.scale_length*1000,
                               positive(cfg,"occlusion_mm",.4))
-            if status=="surface" and mark.get("shot") is not None:
-                if np.linalg.norm(image-mark["shot"])>positive(cfg,"snap_px",2.5):
+            observed=mark.get("observed",mark.get("shot"))
+            if status=="surface" and observed is not None:
+                if np.linalg.norm(image-observed)>positive(cfg,"snap_px",2.5):
                     status="manual_mismatch"
-            mark["binding"]={"status":status,"vertex":vertex,"projected_px":image.round(4).tolist()}
-            if mark.get("shot") is not None:
-                mark["observed"]=mark["shot"]
+            mark["binding"]={"status":status,"object":mesh.name,"capture_hash":view["capture_hash"],"vertex":vertex,"projected_px":image.round(4).tolist()}
+            if observed is not None:
+                mark["observed"]=observed
             mark["shot"]=image.round(4).tolist() if status=="surface" else None
     return job
 

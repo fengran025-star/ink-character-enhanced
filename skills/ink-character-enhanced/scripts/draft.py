@@ -50,7 +50,7 @@ def derive(spec,root):
                or not 0<=p[0]<w or not 0<=p[1]<h for p in points.values()):
             raise ValueError("Points outside the reference")
         def observed(key,names,value):
-            evidence[key]={"value":value,"source":source["view"],"labels":names,"sha256":ref_hash}
+            evidence[key]={"pixels":{n:points[n] for n in names},"value":value,"source":source["view"],"labels":names,"sha256":ref_hash}
         def span(a,b):
             return abs(points[a][0]-points[b][0])
         if {"crown","chin"}<=points.keys():
@@ -58,6 +58,9 @@ def derive(spec,root):
             head=z-points["crown"][1]
             if head<12:
                 raise ValueError("Check crown and chin positions in pixels")
+            if {"lid_top","lid_bottom"}<=points.keys():
+                observed("opening",["lid_top","lid_bottom","crown","chin"],
+                         (points["lid_bottom"][1]-points["lid_top"][1])/head)
             if "floor" in points:
                 full=points["floor"][1]-points["crown"][1]
                 observed("heads",["crown","chin","floor"],full/head)
@@ -147,25 +150,34 @@ def head(v):
     side=v["eye_spacing"]
     a=v["eye_width"]
     gap=e-o*.86-(m+.055)
-    levels=[.007,.03,.064,m-.055,m-.032,m,m+.032,m+.055,m+.055+gap*.50,
+    levels=[0.,.03,.064,m-.055,m-.032,m,m+.032,m+.055,m+.055+gap*.50,
             e-o*.86,e-o*.62,e-o*.32,e,e+o*.32,e+o*.62,e+o*.86]
     if levels[3]<=levels[2]:
         levels[2]=(levels[1]+levels[3])/2
     upper=levels[-1]
-    levels.extend(upper+(.988-upper)*i/10 for i in range(1,11))
+    levels.extend(upper+(1.-upper)*i/10 for i in range(1,11))
     # Around the facial meridian j=0. The common side walls are also the ear roots.
+    def breadth(z):
+        return interp(z,[(0,.12),(.056,.5*v["jaw"]),(.14,.77*v["jaw"]),(.29,.93),
+                         (.46,.99),(.62,1),(.77,.925),(.88,.77),(.955,.49),(1,.055)])
+    def front_angle(u,z,r):
+        # x = (w * breadth(z)/2 + r) * sin(angle). Invert once in the frontal plane.
+        sine=u/(breadth(z)+2*r/w)
+        if abs(sine)>=.965:
+            raise ValueError("Facial feature outside cheek support. Review width, height and jaw together.")
+        return math.asin(sine)
     def phi(j,z):
-        lo=math.asin(side-1.32*a)
-        hi=math.asin(side+1.32*a)
-        natural=interp(abs(j),[(0,0),(2,lo),(7,math.asin(side)),(12,hi),(17,1.32),
+        z_eye=min(max(z,levels[9]),levels[15])
+        lo=front_angle(side-1.32*a,z_eye,0)
+        hi=front_angle(side+1.32*a,z_eye,0)
+        natural=interp(abs(j),[(0,0),(2,lo),(7,front_angle(side,z_eye,0)),(12,hi),(17,1.32),
                                 (20,math.pi/2),(23,1.84),(40,math.pi)])
-        lip_half=math.asin(min(.78,1.35*v["mouth_width"]))
+        lip_half=front_angle(1.35*v["mouth_width"],min(max(z,levels[3]),levels[7]),0)
         lower=interp(abs(j),[(0,0),(5,lip_half),(17,1.32),(20,math.pi/2),(23,1.84),(40,math.pi)])
         blend=min(1.,max(0.,(z-m-.055)/gap))
         return math.copysign(lower*(1-blend)+natural*blend,j)
     def surface(angle,z,relief=0.):
-        side_width=interp(z,[(0,.12),(.056,.5*v["jaw"]),(.14,.77*v["jaw"]),(.29,.93),
-                   (.46,.99),(.62,1),(.77,.925),(.88,.77),(.955,.49),(1,.055)])
+        side_width=breadth(z)
         back=interp(z,[(0,.15),(.10,.57),(.3,.91),(.53,1),(.75,.94),(.9,.7),(.97,.34),(1,.065)])
         x=w*side_width*math.sin(angle)/2
         nasal=(.031*math.exp(-((z-(e+m)*.5)/.048)**2)+.013*math.exp(-((z-e)/.118)**2))*math.exp(-(angle/.136)**2)
@@ -215,7 +227,7 @@ def head(v):
             half=.023
             width=v["mouth_width"]
             rings=[("Outer",1.19,1.55,.003,"face"),("Lip",1.04,.68,.008,"face"),
-                   ("Seam",.95,.22,.003,"face")]
+                   ("Seam",1.,.22,.003,"face")]
             core="lip"
         def mapped(j,i,ring):
             _,rx,ry,r,_=ring
@@ -227,9 +239,9 @@ def head(v):
             if key.startswith("Ear"):
                 angle=s*math.pi/2+left*width*rx
             else:
-                angle=math.asin(s*side+left*width*rx)
                 if key=="Mouth":
-                    z+=.008*left**2
+                    z+=.008*(left**2-1)
+                angle=front_angle(s*side+left*width*rx,z,r)
             return surface(angle,z,r)
         for ring in rings:
             ids=[g.point(mapped(j,i,ring)) for j,i in boundary]
@@ -244,12 +256,12 @@ def head(v):
             for j in range(x,X):
                 g.poly((grid[j,i],grid[j+1,i],grid[j+1,i+1],grid[j,i+1]),core)
         g.groups[key+".Centre"]=list(grid.values())
-    return g.part("Face"),surface
+    return g.part("Face"),surface,front_angle
 
 
 
 def assemble(v,palette):
-    face,surface=head(v)
+    face,surface,front_angle=head(v)
     parts=[face]
     h=v["heads"]
     w=v["width"]
@@ -273,18 +285,17 @@ def assemble(v,palette):
                 u=i/8-1
                 if kind=="Brow":
                     z=e+.72*v["opening"]+.03+.022*(1-u*u)+.006*u*s
-                    phi=math.asin(eye+v["eye_width"]*.94*u)
+                    phi=front_angle(eye+v["eye_width"]*.94*u,z,.007)
                     p=surface(phi,z,.007)
                     width=.002+.0063*(1-u*u)
                 else:
-                    phi=math.asin(eye+v["eye_width"]*u)
                     z=e+.5*v["opening"]*math.sqrt(max(0.,1-u*u))
-                    p=surface(phi,z,-.005)
+                    p=surface(front_angle(eye+v["eye_width"]*u,z,-.005),z,-.005)
                     width=.002+.005*(1-u*u)
                 path.append(p)
                 diameters.append([width,width*.72])
             sweep(kind+"."+side,path,diameters,[0,0,1],"edge",8)
-        angle=math.asin(eye-.078*v["eye_width"])
+        angle=front_angle(eye-.078*v["eye_width"],e+v["opening"]*.16,.010)
         iris_v=e+v["opening"]*.16
         sweep("Glint."+side,[surface(angle,iris_v+t,.010) for t in (-.011,0.,.011)],
               [[.003,.002],[.01,.005],[.003,.002]],[1,0,0],"white",10)
@@ -368,11 +379,48 @@ def assemble(v,palette):
         sweep("Hand."+tag,[[s*x*1.25,-.04,wrist+.018],[s*x*1.25,-.06,wrist-.019*h],
               [s*x*1.235,-.065,wrist-.039*h],[s*x*1.22,-.057,wrist-.056*h]],
               [[arm_r*r,arm_r*t] for r,t in ((.44,.57),(.48,.78),(.4,.71),(.22,.35))],[1,0,0],"face")
-        stack("Trouser."+tag,"uniform",[(hip+.082,s*arm*.34,0,leg_r*1.03,depth*.95),
+        stack("Trouser."+tag,"uniform",[(hip+.082,s*arm*.34,0,arm*.327,depth*.94),
               (hip-.11,s*arm*.36,0,leg_r,depth*.97),(hip*.63,s*arm*.38,-.03,leg_r*.85,depth*.83),
               (hip*.49,s*arm*.4,-.025,leg_r*.76,depth*.7),(hip*.42,s*arm*.41,0,leg_r*.82,depth*.72),
               (.16,s*arm*.45,0,leg_r*.74,depth*.63),(0.,s*arm*.45,-.022,leg_r*.75,depth*.77)],20)
     return parts
+
+
+def measure_controls(parts,v):
+    """Read generated control vertices, independent of camera, materials and modifiers."""
+    named={p["id"]:p for p in parts}
+    net=named["Face"]["net"]
+    w=v["width"]
+    def bounds(coords,axis):
+        values=[p[axis] for p in coords]
+        return min(values),max(values)
+    def span(pair):
+        return pair[1]-pair[0]
+    def middle(pair):
+        return sum(pair)*.5
+    def zone(label,axis):
+        return bounds([net["points"][i] for i in net["zones"][label]],axis)
+    ears={i for k,indices in net["zones"].items() if k.startswith("Ear.") and not k.endswith(".Base") for i in indices}
+    skull=[p for i,p in enumerate(net["points"]) if i not in ears]
+    chin,top=bounds(skull,2)
+    height=top-chin
+    eyes=[zone("Eye."+side+".Opening",0) for side in ("R","L")]
+    waist=named["Jacket"]["rings"][-2][0][2]
+    sleeve=[named["Sleeve."+s]["path"][0] for s in ("R","L")]
+    actual={"heads":top/height,"width":span(bounds(skull,0))/height,
+            "eye_spacing":(middle(eyes[1])-middle(eyes[0]))/w,
+            "eye_width":span(eyes[0])/w,
+            "eye_level":(middle(zone("Eye.R.Opening",2))-chin)/height,
+            "opening":span(zone("Eye.R.Opening",2))/height,
+            "mouth_width":span(zone("Mouth.Seam",0))/w,
+            "waist_height":waist/top}
+    # Use the two lateral extremes for lip corners, not the curved upper edge.
+    lip=[net["points"][i] for i in net["zones"]["Mouth.Seam"]]
+    actual["mouth_level"]=(sum(p[2] for p in sorted(lip,key=lambda p:-abs(p[0]))[:2])/2-chin)/height
+    return {"basis":"Front axes, prior to projection. Width ratios use design width. Excludes hair and ears.",
+            "values":actual,"minus_design":{k:x-v[k] for k,x in actual.items()},
+            "shoulder_guides":{"span":w*v["shoulders"],"z":chin-v["shoulder_drop"]},
+            "sleeve_start_centres":sleeve,"units":"head heights except dimensionless ratios"}
 
 
 def main(args):
@@ -404,6 +452,7 @@ def main(args):
     if mm is not None and (type(mm) not in (int,float) or not math.isfinite(mm) or mm<=0):
         raise ValueError("height_mm must be a positive physical measurement or null")
     output=dict(unit_mm=mm/v["heads"] if mm else None,palette=hue,parts=assemble(v,hue))
+    note["control_measurements"]=measure_controls(output["parts"],v)
     note.update(config_sha256=hashed(args.config),parameters=v,stage="static draft",
                 unverified=["Depth, clothing fit, material response and hidden shapes",
                             "Hand articulation, eyelid closure and facial deformation",

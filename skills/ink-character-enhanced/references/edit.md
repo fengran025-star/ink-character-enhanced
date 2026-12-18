@@ -4,7 +4,7 @@
 
 ## 在编辑副本中准备
 
-1. 固定一个中性表情和一帧。准备两个以上相机，角度有明显差异。也可直接用[工作台](studio.md)从同一份已保存工程拍摄的矩阵。`camera` 表示机位名称，`clip_from_world` 表示实际投影。经 marks.html 保存时保留矩阵和原始摘要。不要把 GLB 的截图绑定到另存的 Blender 文件。使用方形像素、完整画幅，禁用渲染边界和后期裁切。每个机位都来自同一编辑副本。正交或透视均可。
+1. 固定一个中性表情和一帧。准备两个以上角度有明显差异的机位。使用 0.2.1 的[工作台](studio.md)从同一份已保存工程拍摄的矩阵。`camera` 表示机位名称，`clip_from_world` 表示实际投影。经 marks.html 保存时保留矩阵和原始摘要。不要把 GLB 的截图绑定到另存的 Blender 文件。使用方形像素、完整画幅，禁用渲染边界和后期裁切。每个机位都来自同一编辑副本。工作台使用正交投影。旧图和只有相机名称的清单可做二维诊断，三维绑定要用带 `scope` 和 `capture_hash` 的新拍摄记录。
 2. 目标需为本地单用户网格，去掉实时变形影响。已有相对形态键全部设 0。局部工具要求该对象没有活动修改器和约束。使用中性控制网，保留原绑定工程。核对真实单位，不能对相对比例套毫米限制。拍摄时不要临时覆盖表情键。
 3. 创建局部可动顶点组，例如 `Adjust`。选一个或多个保护组，例如 `Keep`，只要权重大于零就锁住。目标顶点在可动组的权重为 1。遮挡边、眼睑开合缝、唇缝等不要跨过去。手工核对顶点号。
 4. 由 AI 对照原图，用 [points](guide.md#points) 或 [marks.html](../scripts/marks.html) 取点。每个机位给 camera、frame、pose、size、image、reference、reference_size。3 个以上分散的 fit 点、至少 1 个独立 check 点、要修的 edit 点。两视图必须指向相同的真实点。不能把两个角度的轮廓最外点直接当成同一顶点。
@@ -20,7 +20,7 @@ python scripts/guide.py work/bound.json work/review --pictures
 blender --background --disable-autoexec work/face.blend --python-exit-code 1 --python scripts/pins.py -- work/pins.json work/bound.json work/review/report.json work/prediction.json
 ```
 
-`project.py` 读取对应相机、顶点和实际画面。投影后沿视线查询表面。`outside`、`no_hit`、`occluded`、`manual_mismatch` 分别为出画、未命中、被遮挡和人工标点与投影不符。它们不参与求解。check 点不吸附。bound 与 job 放在同一目录，保存原标注、可见性和工程摘要。
+`project.py` 读取对应相机、顶点和实际画面。只对实际入镜的求值几何构造 BVH，取最近命中。另一对象在容差带内时返回 `ambiguous`。缺失范围、帧、投影或几何不一致时不写入。`outside`、`no_hit`、`occluded`、`manual_mismatch` 分别为出画、未命中、被遮挡和人工标点与投影不符。它们不参与求解。没有原始观测的点保持空值，标为 `unobserved`。check 点不吸附。bound 与 job 放在同一目录，保存原标注、可见性和工程摘要。
 
 审核 `next.md` 和 `prediction.json` 后，确有必要才执行下面一步。它重新核对工程、报告、输入图和顶点，另存一个副本。形态键初值为 0。
 
@@ -46,4 +46,5 @@ blender --background --disable-autoexec work/face.blend --python-exit-code 1 --p
 
 - 根据真实相机投影矩阵对顶点求屏幕坐标导数。按置信度与画幅加权，解带阻尼的三维最小二乘。置信度由标注提供。默认条件数上限 12，阻尼比例 0.004，单点移动上限 1.2 mm。原始需求超过上限 4 倍或任一机位变差超过 0.45 px 时停止。
 - 仅沿允许移动的网格边传播，按测地距离衰减。保护组不参加传播。每点控制半径 `radius_mm` 默认 8 mm。多点共享影响区会归一化。候选作用于整套几何。
+- `keep_rings` 在保护组外围再锁 0–8 圈相邻顶点，默认 0。`edge_limit` 默认 1.5，边长新旧比须在其倒数到该值之间。`area_limit` 默认 1.8。记录 `review_other_views`，还要复查拟合角度中的非目标区域和附近接触。
 - 默认吸附容差 2.5 px、遮挡容差 0.4 mm、局部最大法线变化 32°、面积比例下限 0.55。只检查实际移动顶点邻域。形变后自交、邻束相交、真实受光和神似度仍需单独验收。上述值是优化版起点。

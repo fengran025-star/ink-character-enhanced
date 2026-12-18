@@ -21,6 +21,9 @@
       "radius_mm": 9
     }
   ],
+  "keep_rings": 1,
+  "edge_limit": 1.5,
+  "area_limit": 1.8,
   "max_mm": 1.2,
   "max_condition": 12
 }

@@ -50,7 +50,7 @@ main.measure .pairOnly,main.measure #shotFrame{display:none!important}main.measu
 <script>
 'use strict'
 const $=id=>document.getElementById(id)
-const measureNames={crown:'颅顶',chin:'颏底',floor:'支承线',headL:'头左界',headR:'头右界',eye_L:'左眼中心',eye_R:'右眼中心',inner:'同一眼内角',outer:'同一眼外角',lip_L:'左嘴角',lip_R:'右嘴角',shoulderL:'左肩点',shoulderR:'右肩点',waist:'腰线'}
+const measureNames={crown:'颅顶',chin:'颏底',floor:'支承线',headL:'头左界',headR:'头右界',eye_L:'左眼中心',eye_R:'右眼中心',lid_top:'同一眼上缘',lid_bottom:'同一眼下缘',inner:'同一眼内角',outer:'同一眼外角',lip_L:'左嘴角',lip_R:'右嘴角',shoulderL:'左肩点',shoulderR:'右肩点',waist:'腰线'}
 const measuring=()=>$('mode').value==='measure'
 const prompts=()=>measuring()?Object.keys(measureNames).map(n=>[n,'measure']):defaults
 const colors={measure:'#82ebcf',fit:'#58efcd',check:'#ffc66e',edit:'#ff8eae'}

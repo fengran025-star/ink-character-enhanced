@@ -16,6 +16,7 @@ from package import FILES, ROOT, SKILL
 SRC=ROOT/"skills"/SKILL
 RECEIPT=".ink-install.json"
 OLD={
+    "6e57366c548be866e54d196dc8fd8a7e8a9360f932dccfd3856b117fc945fdab",  # 0.2.0 standalone
     "77f63f7b71eb35cf81b748c8e073d86da8e291de87839716e2efcb9273ac159b",
     "0a1fcbb0d1f66d938cd1157aafa4359c96b2ffd76aaea07d64c3d7766c15613c",
 }

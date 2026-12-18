@@ -15,6 +15,7 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from guide import digest, hashed, local, read, verify_report
+from scope import trees
 
 
 def positive(cfg, key, default):
@@ -160,10 +161,22 @@ def geometry_guard(mesh,old,new,cfg):
     cosines=(a*b).sum(axis=1)/(x*y)
     min_area=float((y/x).min())
     turn=math.degrees(math.acos(float(np.clip(cosines.min(),-1,1))))
+    if not np.isfinite(new).all():
+        raise ValueError("Non-finite deformation")
+    def lengths(p):
+        tri=p[selected]
+        return np.linalg.norm(tri-np.roll(tri,1,axis=1),axis=2)
+    ratios=lengths(new)/lengths(old)
+    edge_limit=positive(cfg,"edge_limit",1.5)
+    growth=float((y/x).max())
+    if (edge_limit<1 or not np.isfinite(ratios).all() or ratios.max()>edge_limit
+            or ratios.min()<1/edge_limit or growth>positive(cfg,"area_limit",1.8)):
+        raise ValueError("Excess local stretch or compression. Reduce the displacement or widen the transition.")
     if turn>min(80.,positive(cfg,"max_turn",32)) or min_area<positive(cfg,"area_floor",.55):
         raise ValueError("Excess normal change or area collapse. Reduce the edit or adjust its mask.")
     return {"moved":int(moved.sum()),"triangles":len(selected),"max_normal_deg":round(turn,4),
-            "min_area_ratio":round(min_area,4)}
+            "min_area_ratio":round(min_area,4),"max_area_ratio":round(growth,4),
+            "edge_ratio":[round(float(ratios.min()),4),round(float(ratios.max()),4)]}
 
 
 def fit(cfg, job, report, folder):
@@ -216,8 +229,23 @@ def fit(cfg, job, report, folder):
     local_points=np.array([v.co[:] for v in mesh.vertices],dtype=float)
     points=local_points@world[:3,:3].T+world[:3,3]
     mask=weights(obj,cfg["mask"])
+    protected=np.zeros(len(mask),dtype=bool)
     for name in cfg.get("keep",[]):
-        mask[weights(obj,name)>0]=0.
+        protected|=weights(obj,name)>0
+    rings=cfg.get("keep_rings",0)
+    if type(rings) is not int or not 0<=rings<=8:
+        raise ValueError("keep_rings must be 0..8")
+    for _ in range(rings):
+        prior=protected.copy()
+        for edge in mesh.edges:
+            a,b=edge.vertices
+            if prior[a] or prior[b]:
+                protected[a]=protected[b]=True
+    mask[protected]=0.
+    cache={}
+    verified=set()
+    if len(set(pin["name"] for pin in cfg["pins"]))!=len(cfg["pins"]):
+        raise ValueError("Use unique pin labels")
     moves,report_points=[],[]
     if not cfg["pins"] or not cfg["key"].strip() or len(cfg["key"].encode())>62:
         raise ValueError("Supply pins and a new, short shape key name")
@@ -231,7 +259,13 @@ def fit(cfg, job, report, folder):
                 continue
             if mark.get("shot") is not None:
                 binding=mark.get("binding",{})
-                if binding.get("status")!="surface" or binding.get("vertex")!=i:
+                if view["id"] not in verified:
+                    group=trees(scene,deps,view,source,cache)
+                    if obj.name not in group:
+                        raise ValueError("Edit object absent from capture")
+                    verified.add(view["id"])
+                if (binding.get("status")!="surface" or binding.get("vertex")!=i or
+                        binding.get("object")!=obj.name or binding.get("capture_hash")!=view.get("capture_hash")):
                     raise ValueError("Run project.py to bind every observed pin to the visible surface")
         delta,record=solve_pin(spec["name"],points[i],report["views"],scene,deps,mm,cfg)
         moves.append((i,positive(spec,"radius_mm",8),delta))
@@ -239,6 +273,11 @@ def fit(cfg, job, report, folder):
     shift=spread(obj,points,mm,mask,moves)
     new=points+shift
     limits=geometry_guard(mesh,points,new,cfg)
+    limits.update(locked=int(protected.sum()),max_shift_mm=float(np.linalg.norm(shift,axis=1).max()*mm))
+    if protected.any() and np.any(shift[protected]):
+        raise ValueError("Protected vertices moved")
+    limits["review_other_views"]=sorted(set(original)-verified)
+    limits["requires_visual_review"]="Recheck unfit views, contacts and folds. Local triangle checks cannot exclude intersections."
     coords=local_points+shift@np.linalg.inv(world[:3,:3]).T
     if not np.isfinite(coords).all():
         raise ValueError("Non-finite shape values")

@@ -11,7 +11,7 @@
 <main>
 <section>
 <div class="group"><svg viewBox="0 0 32 32" fill="none" stroke="#82ebcf" stroke-width="2.4"><path d="M11 3H4v8M21 3h7v8M11 29H4v-8M21 29h7v-8"/><path d="M16 8v16M9 16h14"/><circle cx="16" cy="16" r="5" fill="#142730"/></svg><h1>Ink Character<span>轮廓与曲线</span></h1></div>
-<nav><label class="load">选择图片<input aria-label="选择图片" type="file" accept="image/png,image/jpeg,image/webp" id="file"></label><span id="filename">本地图片</span><div class="actions"><button id="undo">撤销一点</button><button id="clear">清空当前</button></div></nav><div id="progress"><i id="bar"></i></div>
+<nav><label class="load">选择图片<input aria-label="选择图片" type="file" accept="image/png,image/jpeg,image/webp" id="file"></label><span id="filename">本地图片</span><div class="actions"><button id="skip" disabled>此侧不可见</button><button id="undo">撤销一点</button><button id="clear">清空当前</button></div></nav><div id="progress"><i id="bar"></i></div>
 <div id="tip" aria-live="polite">选择本地图片。文件和坐标只在此页内使用。</div>
 <div id="frame"><canvas id="pic" width="700" height="620" aria-label="标出观察点"></canvas></div>
 <div id="message" role="alert"></div>
@@ -24,7 +24,7 @@
 <label>截面数<input type="number" min="3" max="80" id="count" value="11"></label>
 <label>部件高度<input type="number" min="0" step="any" id="height" value="1"></label>
 <label>单位对应毫米<input type="number" min="0" step="any" id="unit" placeholder="留空为相对"></label>
-<label>单视图深宽比<input type="number" id="depth" step="any" placeholder="仅推断时填"></label>
+<label>仅一向可见时的深宽比<input type="number" id="depth" step="any" placeholder="仅推断时填"></label>
 <hr>
 <label>水平角度<input type="number" step="any" id="angle" placeholder="例如 0 或 90"></label>
 <label>来源<select id="kind"><option value="provided">用户提供</option><option value="generated">补图</option></select></label>
@@ -58,6 +58,8 @@ function draw(){
  $('bar').style.width=(f&&n>=3?100*i/(3+2*n):0)+'%'
  $('mode').disabled=!!(i||results.length)
  $('file').disabled=!!i||(!f&&!!results.length)
+ $('skip').hidden=!f
+ $('skip').disabled=!image||!f||i<3||i>=3+2*n
  $('count').disabled=!!(i||results.length)
  $('form').hidden=!f;$('line').hidden=f
  $('list').textContent=results.map(v=>v.id+(f?'   '+v.angle+'°   '+v.image+'   '+v.source.use:'   '+v.uv.length+' 点')).join('\n')
@@ -78,7 +80,7 @@ function draw(){
    for(let k=0;k<n;k++){
     const y=level(k)
     line(0,y,c.width,y,k===step?'#38f5dd':'#91bcbc33')
-    if(points[4+2*k])line(points[3+2*k][0],y,points[4+2*k][0],y,'#192c3f90')
+    if(points[3+2*k]&&points[4+2*k])line(points[3+2*k][0],y,points[4+2*k][0],y,'#192c3f90')
    }
   }
  }else{
@@ -86,7 +88,7 @@ function draw(){
   for(const row of results)stroke(row.uv.map(([x,y])=>[x*c.width,y*c.height]),row.closed,'#88bbb8')
   stroke(points,$('closed').checked,'#38f5dd')
  }
- for(const [x,y]of points){g.fillStyle='#71f1d1';g.strokeStyle='#153644';g.beginPath();g.arc(x,y,size*3.2,0,Math.PI*2);g.fill();g.stroke()}
+ for(const [x,y]of points.filter(Boolean)){g.fillStyle='#71f1d1';g.strokeStyle='#153644';g.beginPath();g.arc(x,y,size*3.2,0,Math.PI*2);g.fill();g.stroke()}
  function stroke(arr,closed,color){
    for(let j=1;j<arr.length;j++)line(...arr[j-1],...arr[j],color)
    if(closed&&arr.length>=3)line(...arr[arr.length-1],...arr[0],color)
@@ -117,12 +119,13 @@ c.onclick=e=>act(()=>{
   if(i===1)check(y>points[0][1]+1,'下界应低于上界')
   if(i>=3){
    y=level(Math.floor((i-3)/2))
-   if(!(i%2))check(x>points[i-1][0],'右侧点应在上个点右边')
+   if(!(i%2)&&points[i-1])check(x>points[i-1][0],'右侧点应在上个点右边')
   }
  }
  points.push([x,y]);draw()
 })()
 
+$('skip').onclick=()=>{if(!$('skip').disabled){points.push(null);draw()}}
 $('undo').onclick=()=>{points.pop();draw()};$('clear').onclick=clear
 $('mode').onchange=draw;$('closed').onchange=draw
 $('pop').onclick=()=>{results.pop();draw()}
@@ -131,14 +134,14 @@ $('add').onclick=act(()=>{
  check(image,'请先选择文件')
  if(form()){
   const n=levels(),angle=Number($('angle').value)
-  check(points.length===3+2*n,'请点完全部截面')
+  check(points.length===3+2*n,'逐侧标点，遮挡处点“此侧不可见”，整行遮挡点两次')
   check($('angle').value!==''&&Number.isFinite(angle),'请填入水平角度')
   check(!results.some(v=>v.image===image.name||v.sha256===image.sha),'图片或文件名已使用')
   const source={kind:$('kind').value,use:$('use').value}
   if(source.kind==='generated'&&source.use==='shape')source.approved_sha256=image.sha
   results.push({id:'v'+(results.length+1),image:image.name,size:[c.width,c.height],sha256:image.sha,source,angle,
     top_px:points[0][1],bottom_px:points[1][1],axis_px:points[2][0],
-    spans:Array.from({length:n},(_,i)=>[points[3+2*i][0],points[4+2*i][0]])})
+    spans:Array.from({length:n},(_,i)=>[points[3+2*i]?.[0]??null,points[4+2*i]?.[0]??null])})
  }else{
   const id=$('path').value.trim(),closed=$('closed').checked
   check(id&&!results.some(v=>v.id===id),'请输入新路径名')
@@ -156,7 +159,7 @@ $('download').onclick=act(()=>{
   const id=$('name').value.trim()
   check(id&&h>0&&(unit===null||unit>0),'请检查部件名、高度和单位')
   const part={id,height:h,levels:Array.from({length:levels()},(_,i)=>i/(levels()-1)),views:results,sides:32,rounding:1}
-  if(results.length===1&&$('depth').value!==''){
+  if($('depth').value!==''){
    part.assume_depth_ratio=Number($('depth').value);check(part.assume_depth_ratio>0,'深宽比应大于零')
   }
   payload={unit_mm:unit,parts:[part]}

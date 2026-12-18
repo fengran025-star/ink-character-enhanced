@@ -132,7 +132,7 @@ def strips(view,levels,folder,height):
     for i,u in enumerate(levels):
         row=math.floor(min(base-1.e-6,top+(base-top)*u))
         if supplied is not None:
-            candidates=[supplied[i]]
+            candidates=[[None,None] if supplied[i] is None else supplied[i]]
         else:
             if not box[1]<=row<box[3]:
                 raise ValueError(key+": row outside ROI")
@@ -142,9 +142,11 @@ def strips(view,levels,folder,height):
         if not isinstance(candidates[0],list) or len(candidates[0])!=2:
             raise ValueError(key+": expected [left,right] in image coordinates")
         l,r=candidates[0]
-        if not all(type(n) in (int,float) for n in (l,r)) or not 0<=l<r<=view["size"][0]:
-            raise ValueError(key+": empty or invalid span")
-        result.append((math.cos(rad),math.sin(rad),(l-origin)*scale,(r-origin)*scale,scale))
+        if any(n is not None and (type(n) not in (int,float) or not 0<=n<=view["size"][0])
+               for n in (l,r)) or (l is not None and r is not None and l>=r):
+            raise ValueError(key+": reversed or invalid span")
+        convert=lambda n: None if n is None else (n-origin)*scale
+        result.append((math.cos(rad),math.sin(rad),convert(l),convert(r),scale))
     return result,dict(id=key,sha256=digest,angle=view["angle"],axis_px=origin,top_px=top,
                        bottom_px=base,mode="manual" if supplied is not None else "mask",
                        mask_sha256=hashed(raster) if supplied is None else None)
@@ -156,10 +158,14 @@ def det(a,b):
 
 
 def section(views,sides,rounding,ratio):
-    planes=list(views)
+    planes=[v for v in views if v[2] is not None or v[3] is not None]
+    if not planes:
+        raise ValueError("No observed edges. Add a view or remove this level from every view.")
     assumed=False
-    if len(views)==1:
-        if not isinstance(ratio,(float,int)) or not math.isfinite(ratio) or ratio<=0:
+    if len(planes)==1:
+        if None in planes[0][2:4]:
+            raise ValueError("A single edge cannot determine a width. Add another view.")
+        if type(ratio) not in (float,int) or not math.isfinite(ratio) or ratio<=0:
             raise ValueError("One view needs an explicit positive assume_depth_ratio. The unseen axis is inferred.")
         a,b,l,r,_=planes[0]
         half=(r-l)*ratio/2
@@ -170,8 +176,17 @@ def section(views,sides,rounding,ratio):
     if strength < .15:
         raise ValueError("Directions nearly parallel. Keep one view as an estimate or provide a second angle.")
     # Half-planes n.x <= h. Start at the centroid of their feasible vertices.
-    limits=[constraint for a,b,l,r,_ in planes for constraint in ((a,b,r),(-a,-b,-l))]
-    tol=max(r-l for _,_,l,r,_ in planes)*1.e-8
+    limits=[]
+    for a,b,l,r,_ in planes:
+        if r is not None:
+            limits.append((a,b,r))
+        if l is not None:
+            limits.append((-a,-b,-l))
+    angles=sorted(math.atan2(b,a) for a,b,_ in limits)
+    gap=max(v-u for u,v in zip(angles,angles[1:]+[angles[0]+math.tau]))
+    if gap>=math.pi-math.asin(.15):
+        raise ValueError("Open or ill-conditioned section. Supply missing opposing boundaries.")
+    tol=max(1.e-12,max(abs(h) for _,_,h in limits)*1.e-8)
     corners=[]
     for p,q in combinations(limits,2):
         d=det(p,q)
@@ -187,6 +202,10 @@ def section(views,sides,rounding,ratio):
     slack=[(a,b,h-a*cx-b*cy) for a,b,h in limits]
     if min(h for a,b,h in slack)<=tol:
         raise ValueError("Degenerate slice. Correct the input instead of forcing a sharp collapse.")
+    axes=[]
+    for a,b,l,r,_ in major:
+        extent=[a*x+b*y for x,y in corners]
+        axes.append((a,b,min(extent) if l is None else l,max(extent) if r is None else r))
     ring=[]
     for j in range(sides):
         theta=math.tau*j/sides
@@ -194,7 +213,7 @@ def section(views,sides,rounding,ratio):
         radius=min(h/(a*x+b*y) for a,b,h in slack if a*x+b*y>1.e-10)
         # Round the two best-constrained axes, keeping every supporting strip as a hard bound.
         weights=[]
-        for a,b,l,r,_ in major:
+        for a,b,l,r in axes:
             delta=a*x+b*y
             mid=a*cx+b*cy
             weights.append(delta/(r-mid if delta>=0 else mid-l))
@@ -204,9 +223,10 @@ def section(views,sides,rounding,ratio):
     residual=[]
     for a,b,l,r,scale in views:
         coords=[a*x+b*y for x,y in ring]
-        residual.append(dict(left_px=(min(coords)-l)/scale,right_px=(max(coords)-r)/scale,
+        residual.append(dict(left_px=None if l is None else (min(coords)-l)/scale,
+                             right_px=None if r is None else (max(coords)-r)/scale,
                              measured=[l,r],fitted=[min(coords),max(coords)]))
-    return ring,dict(inferred_depth=assumed,axis_determinant=None if assumed else strength,
+    return ring,dict(inferred_depth=assumed,missing_edges=sum(t is None for v in views for t in v[2:4]),axis_determinant=None if assumed else strength,
                      support_vertices=len(corners),views=residual)
 
 
@@ -248,9 +268,9 @@ def fit(args):
             errors.append({"level":u,**info})
         out.append(dict(id=key,rings=rings,**{k:cfg[k] for k in ("origin","caps","color","subdiv") if k in cfg}))
         evidence.append(dict(id=key,views=meta,sections=errors,rounding=mix,height=h,
-                             depth_ratio=cfg.get("assume_depth_ratio") if len(views)==1 else None,
+                             depth_ratio=cfg.get("assume_depth_ratio") if any(e["inferred_depth"] for e in errors) else None,
                              max_abs_edge_error_px=max(abs(d[side]) for e in errors for d in e["views"]
-                                                       for side in ("left_px","right_px"))))
+                                                       for side in ("left_px","right_px") if d[side] is not None)))
     if not out:
         raise ValueError("No parts")
     dst=args.directory

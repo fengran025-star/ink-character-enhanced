@@ -25,6 +25,20 @@ def digest(data):
                              separators=(",", ":")).encode()).hexdigest()
 
 
+def capture_digest(row):
+    # Browser JSON round trips turn 1.0 into 1, and -0.0 into 0.
+    def normalize(v):
+        if type(v) is float and v.is_integer():
+            return int(v)
+        if isinstance(v,list):
+            return [normalize(x) for x in v]
+        if isinstance(v,dict):
+            return {k:normalize(x) for k,x in v.items()}
+        return v
+    return digest(normalize([row.get(k) for k in ("scope","model_sha256","frame","pose_controls",
+                                                    "clip_from_world","size")]))
+
+
 def hashed(path):
     h = sha256()
     with path.open("rb") as stream:
@@ -100,6 +114,8 @@ def ingest_reports(job, folder, views, events, automated=None):
                 channel=spec.get("channel_limit",threshold)
                 if not all(type(v) in (int,float) and math.isfinite(v) and v>=0 for v in (threshold,channel)):
                     raise ValueError("Use non-negative channel and light thresholds")
+                if "flat" not in values:
+                    add(events,3,"flat_missing",view,"缺少可信的同机位无光照底色。仅报告成图差别，暂不判断材质或光源。")
                 if gap is None:
                     add(events,2,"light_hidden",view,"有一个区域不可见，换可比较的机位。")
                 elif (gap>threshold or (values["image"].get("max_channel") or 0)>channel or
@@ -123,7 +139,8 @@ def ingest_reports(job, folder, views, events, automated=None):
                     raise ValueError("mesh_views must identify the same frame")
                 if camera_id and frame.get("projection"):
                     observed=views[camera_id]
-                    if (not compatible(frame["projection"],observed.get("clip_from_world")) or
+                    if (not observed.get("capture_hash") or frame.get("capture_hash")!=observed["capture_hash"] or
+                            not compatible(frame["projection"],observed.get("clip_from_world")) or
                             frame.get("mask_sha256")!=hashed(local(folder,observed["runs"]))):
                         raise ValueError("Link the matching mask and camera in mesh_views")
                 common = views[camera_id] if camera_id else (
@@ -314,10 +331,28 @@ def process(job,folder,previous=None):
             reference_ok(view,events)
             if view.get("camera") and not view.get("pose"):
                 add(events,0,"pose",view,"补充拍摄姿势。")
+            unresolved=[name for name,m in view["marks"].items()
+                        if m.get("binding",{}).get("status") in {"no_hit","ambiguous","behind"}]
+            if unresolved:
+                add(events,0,"visibility_unknown",view,"遮挡关系未确定，重新核对取点和拍摄范围。",unresolved)
             mismatches=[name for name,m in view["marks"].items()
                         if m.get("binding",{}).get("status")=="manual_mismatch"]
             if mismatches:
                 add(events,0,"pin_mismatch",view,"点击位置与三维顶点不符，先核对点号和相机。",mismatches)
+        scope=view.get("scope")
+        if view.get("capture_hash") and not scope:
+            add(events,0,"capture_state",view,"缺少拍摄范围，恢复原始机位表。")
+        if scope:
+            state=capture_digest(view)
+            if state!=view.get("capture_hash"):
+                add(events,0,"capture_state",view,"拍摄范围、帧或镜头记录已变动，请恢复原机位表。")
+            delta=scope["delta"]
+            if scope.get("mode")=="legacy":
+                add(events,2,"legacy_scope",view,"旧机位选择方式未知，确认可见对象后再验收。")
+            if delta["added"]:
+                add(events,2,"new_objects",view,"新增对象已纳入，复看遮挡和分色标签。",delta["added"])
+            if delta["excluded"] or delta["no_longer_visible"] or delta["hidden"]:
+                add(events,2,"limited_scope",view,"结论仅覆盖参与拍摄的对象。核对排除和可见性变化。",delta)
         if view.get("clipped"):
             add(events,0,"crop",view,"目标超出画幅，重新固定两个版本的机位。",view["clipped"])
         hashes={}
@@ -346,6 +381,8 @@ def process(job,folder,previous=None):
                     add(events,1,"marked",view,"核对用户笔迹。区分问题范围与期望走线。",region,region["centre"])
         row={k:view[k] for k in ("id","group","size","camera","frame","angle","pitch","pose","time","lens",
              "projection","model_sha256","clip_from_world","pose_controls","clipped","source","render") if k in view}
+        if scope:
+            row["capture_members"]=sorted(scope["ids"])
         row.update(hashes=hashes,image_hash=hashes.get("image"),protect=bool(view.get("protect")))
         rows.append(row)
     for name,prior in old.items():
@@ -376,6 +413,10 @@ def process(job,folder,previous=None):
             row.update(protect=True,guard=base,guard_revision=prior.get("guard_revision",previous["revision"]))
         elif row["protect"]:
             row["guard_revision"]=job["revision"]
+        if base and base.get("capture_members"):
+            lost=set(base["capture_members"])-set(row.get("capture_members",[]))
+            if lost:
+                add(events,0,"lost_objects",view,"原来入镜的对象没有全部参加复拍。",sorted(lost))
         if base and base["basis"]!=row["basis"] and (base["protect"] or (focus or {}).get("view")==key):
             add(events,0,"setup",view,"版本之间的参考、机位或验收标记发生变化，请先恢复相同条件。")
     if any(e["priority"]==0 for e in events):
@@ -390,6 +431,8 @@ def process(job,folder,previous=None):
             if fit["status"]!="measured":
                 add(events,0,"anchors",view,"核对遮挡、离群标记、三个以上稳定点和独立验收点。",
                     fit.get("reason",fit.get("rejected")))
+        if row["protect"] and sum(m["role"]=="check" for m in row.get("fit",{}).get("measurements",{}).values())<3:
+            add(events,3,"sparse_guard",view,"保护只覆盖少数点。复看邻近轮廓、另一侧和未参与拟合的角度。")
         if row["protect"] and not any(p["role"]=="check" for p in row.get("fit",{}).get("measurements",{}).values()):
             add(events,0,"no_guard",view,"保护机位缺少独立验收点，请补标。")
         baseline=row.get("guard")

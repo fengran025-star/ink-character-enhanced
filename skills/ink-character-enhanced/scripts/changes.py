@@ -6,7 +6,7 @@ import json
 from PIL import Image,ImageChops,ImageDraw,ImageOps
 
 from camera_match import compatible
-from guide import read,hashed,local,ID
+from guide import read,hashed,local,ID,capture_digest
 
 
 def frame(root,v,channel):
@@ -23,6 +23,18 @@ def frame(root,v,channel):
 def compare(left,right,channel,cutoff,manual):
     a,b=left[1],right[1]
     row={"id":a["id"],"protected":bool(a.get("protect"))}
+    if any((v.get("scope") or v.get("capture_hash")) and (not v.get("scope") or
+           capture_digest(v)!=v.get("capture_hash")) for v in (a,b)):
+        return dict(row,status="incompatible",fields=["capture_hash"])
+    if a.get("scope") or b.get("scope"):
+        if not (a.get("scope") and b.get("scope")):
+            return dict(row,status="unknown_scope")
+        first,last=a["scope"],b["scope"]
+        removed=sorted(set(first["ids"])-set(last["ids"]))
+        added=sorted(set(last["ids"])-set(first["ids"]))
+        row.update(added=added,removed=removed,excluded=last["delta"]["excluded"])
+        if removed:
+            return dict(row,status="incompatible",fields=["scope"])
     fields=["size","pose","group","frame","time","angle","pitch","camera","projection","lens","mirror","pose_controls"]
     if channel in ("image","flat"):
         fields.append("render")
@@ -42,7 +54,7 @@ def compare(left,right,channel,cutoff,manual):
     before=frame(*left,channel)
     after=frame(*right,channel)
     if a["sha256"][channel]==b["sha256"][channel]:
-        return dict(row,status="identical")
+        return dict(row,status="scope_changed" if row.get("added") or row.get("excluded") else "identical")
     diff=ImageChops.difference(before,after)
     r,g,b=diff.split()
     delta=ImageChops.lighter(r,ImageChops.lighter(g,b))
@@ -103,7 +115,7 @@ def main(s):
         json.dump(dict(accepted_sha256=hashed(s.accepted),candidate_sha256=hashed(s.candidate),
                        channel=s.channel,cutoff=s.cutoff,views=report,cards=[r["id"] for r in top]),
                   f,ensure_ascii=False,indent=2,allow_nan=False)
-    print("Check",*[r["id"] for r in report if r["status"] not in {"identical","below_cutoff"}])
+    print("Check",*[r["id"] for r in report if r["status"] not in {"identical","below_cutoff"} or r.get("added") or r.get("excluded")])
 
 
 if __name__=="__main__":
