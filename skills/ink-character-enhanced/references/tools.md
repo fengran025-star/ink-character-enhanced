@@ -4,15 +4,18 @@
 
 |任务|入口与调用关系|打开|
 |---|---|---|
+|统一命令|`ink.py` 与 `VERSION`。用 `python ink.py doctor --json` 查本地环境，子命令可加 `--help`|[选路线](../SKILL.md)|
 |参考盘点与选帧|`refs.py`，可选 `reference-frames.mjs`，`proportions.py` 量全身|[参考图](build.md)及下文第 1 节|
+|从一张正面图起稿|`points.py` 写单图量尺，`draft.py` 输出参数依据和可编辑形状，`build.py` 构造工程|[起稿](build.md#draft)|
 |轮廓和体积|`trace.html` 或 `silhouette.py` → `build.py` → Blender，`transport.py` 提供截面朝向|[建形](build.md)|
 |曲线贴面|`trace.html` 或 `curves.py` → `surface.py`，仅对齐真实画幅|[表情与线条](face.md)|
 |接现有模型|`glb.py` → `studio.py`，`raster.py` 输出深度可见的几何通道|[固定拍摄](studio.md)|
 |接已有网页|`capture.mjs` 在本地页面调用 `inkCapture`，拍摄接口适配者返回真实角度|[网页入口](studio.md)|
-|人工标点与反馈|`marks.html`、`markup.py` → `guide.py`，内部使用 `landmarks.py`、`response.py`、`cards.py`|[机位表](guide.md)|
+|AI 取点与圈画反馈|`points.py` 或 `marks.html`、`markup.py` → `guide.py`，内部使用 `landmarks.py`、`response.py`、`cards.py`|[机位表](guide.md)|
 |眼部与发缘|`passes.py` 调用 `review.mjs`，后者导入 `registration.mjs`、`contours.mjs`。`luma.mjs` 按 WebGL 通道约定读数|[图像复查](guide.md)及下文|
 |求交、运动、拓扑与权重|`check.py`、`topology.py`，均在 Blender 后台运行|[几何与运动](geometry.md)|
 |可逆局部修形|`project.py` → `guide.py` → `pins.py`，先有固定相机和顶点|[候选形态键](edit.md)|
+|机位比较|`camera_match.py` 提供有限值、秩和数值容差检查，供拍摄、配准、动作和差异分析共用|[匹配](studio.md)|
 |修改前后与展示|`changes.py`、`board.py`、`plates.py`，需 Pillow|[同尺度比对](studio.md)|
 |沿用历史图纸、动作和坐标|仅按需进入 `presets/studio/`。专用输入与运行时由调用方提供|[预设接入](runtime.md)|
 
@@ -29,11 +32,11 @@
 ## 1　参考图和候选图
 
 ```sh
-node scripts/reference-frames.mjs cuts.json frames-01
+python ink.py frames cuts.json frames-01
 python scripts/proportions.py proportions.json ratios.json
 ```
 
-复制 [cuts.json](../examples/cuts.json)，每项写独立 `id`、本地 `source`、秒数 `t`。路径按配置文件所在目录解析。默认输出全帧 PNG。裁切用 `crop:[x,y,w,h]`，只裁切时仍为 PNG。若再给等比例 `scale:[W,H]`，按原项目的 BT.709 输入、BT.601 输出、Lanczos、4:4:4 质量 1 生成 JPEG。其他色彩矩阵先核片源，避免套错。设置 `FFMPEG` 指向本地可执行文件，未设时从 imageio-ffmpeg 查找。输出到新目录，`index.json` 留在工作区，勿发布含片源位置的索引。
+复制 [cuts.json](../examples/cuts.json)，每项写独立 `id`、本地 `source`、秒数 `t`。路径按配置文件所在目录解析。默认输出全帧 PNG。裁切用 `crop:[x,y,w,h]`，只裁切时仍为 PNG。若再给等比例 `scale:[W,H]`，按原项目的 BT.709 输入、BT.601 输出、Lanczos、4:4:4 质量 1 生成 JPEG。其他色彩矩阵先核片源，避免套错。依次查看 `FFMPEG_BIN`、`FFMPEG`、PATH 和当前 Python 环境内的 imageio-ffmpeg。输出到新目录，`index.json` 留在工作区，勿发布含片源位置的索引。
 
 复制 [proportions.json](../examples/proportions.json) 填 `views`。一图一项，记录唯一 `id`。图像左上为原点，Y 向下。`crown` 发顶主体、`chin` 颏底、`floor` 站立支承线上的点。`headL/R` 与 `shoulderL/R` 用于横宽，其他点算相对高度。坐姿、裁边和视角差异大的图单列。空点不参与计算。
 

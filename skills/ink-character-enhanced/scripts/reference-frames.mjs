@@ -1,12 +1,20 @@
 // Select timestamps by eye first. Input paths are local. Only video stream 0 is read.
-import {execFileSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import {dirname,resolve,join} from 'node:path'
 const [file,out]=process.argv.slice(2)
 if(!file||!out)throw Error('Use: node reference-frames.mjs cuts.json new-directory')
 const data=JSON.parse(fs.readFileSync(file,'utf8'))
 if(!data.cuts?.length)throw Error('Supply cuts[]')
-const ffmpeg=process.env.FFMPEG||execFileSync('python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())']).toString().trim()
+function findEncoder(){
+ const override=process.env.FFMPEG_BIN||process.env.FFMPEG
+ if(override)return override
+ if(spawnSync('ffmpeg',['-version'],{stdio:'ignore',windowsHide:true}).status===0)return 'ffmpeg'
+ const child=spawnSync(process.env.INK_PYTHON||'python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],{encoding:'utf8',windowsHide:true})
+ if(child.status===0&&child.stdout.trim())return child.stdout.trim()
+ throw Error('Provide FFMPEG_BIN, install FFmpeg on PATH or install imageio-ffmpeg for Python')
+}
+const ffmpeg=findEncoder()
 const used=new Set(),index=[]
 for(const cut of data.cuts){
  const {id,source,t,crop,scale}=cut

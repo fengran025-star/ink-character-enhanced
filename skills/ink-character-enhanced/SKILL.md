@@ -5,6 +5,8 @@ description: 用多角度参考制作、修正或交付二次元角色。适用�
 
 # Ink Character · 角色建模
 
+这是给能看图、读写文件和运行本地命令的 AI 使用的技能。由你找图、取点、运行工具并解释结论。图形页面只在核对标注或用户想亲自修改时打开。不要把填表、安装全部依赖或手工点图当作用户的起步任务。
+
 先判断用户需要新建、修模、诊断还是交付。已有工程先保留可恢复副本。默认按当前参考建立角色。`presets/studio` 只在用户指定沿用历史工程结构、或已核对与其兼容时读取。
 
 ## 开工先告诉用户怎么参与看图
@@ -43,9 +45,9 @@ description: 用多角度参考制作、修正或交付二次元角色。适用�
 
 |输入|第一步|下一步|
 |---|---|---|
-|一张或多张设定图|按[普通参考图建模](references/build.md)记录证据与推断，拆开独立轮廓。|`trace.html` 或 `silhouette.py` 得到截面。`build.py` 生成编辑笼，先校准转面。|
+|一张或多张设定图|按[普通参考图建模](references/build.md)记录证据与推断，拆开独立轮廓。|`points --measure` 记录测量，`draft` 和 `build` 起稿。需要特殊轮廓时改用截面建形。|
 |已有 .blend 或 .glb|按[拍摄和比对](references/studio.md)读取对象、确定镜头，保存同一时刻的成图、网格、灰模和分色。|`--match` 固定机位。先看认可版和当前版。|
-|两张图、用户标线或局部异常|按[标点和选图](references/guide.md)定位图号。区分圈问题、描外形和指层次。|`marks.html` 记录独立定位和验收点。完全同帧的圈画用 `markup.py` 辅助找范围。|
+|两张图、用户标线或局部异常|按[标点和选图](references/guide.md)定位图号。区分圈问题、描外形和指层次。|优先用 `points` 写入已知坐标。定位点和验收点分开。完全同帧的圈画用 `markup.py` 辅助找范围。|
 |转头不像、闭眼或笑容奇怪|看[脸和表情](references/face.md)。先匹配眼线、动作及镜头。|原色、轮廓、灰模和分色对照。已知投影和顶点时才做[局部修形](references/edit.md)。|
 |发束扭曲、交叠、跳动|按[头发](references/hair.md)确定主束、内层和支点。|按[截面与布线](references/geometry.md)检查滚转、可见交线和相对运动。|
 |衣片、手势、动作变形、受光|先读[接触和动作](references/pose.md)，固定受力点与镜头。|查[环线、权重与帧间伸缩](references/geometry.md)，再查[亮度](references/guide.md#passes)。|
@@ -55,14 +57,18 @@ description: 用多角度参考制作、修正或交付二次元角色。适用�
 
 ## 统一入口
 
-在技能目录执行。命令里的输入输出路径换成当前工作目录。用户限制运行或要求只看记录时，遵循实际授权。
+在仓库根目录或含 `SKILL.md` 的技能目录执行。把 `work` 换成当前任务的独立工作目录。先用 `python ink.py doctor --json` 查依赖，按输入只走对应分支。读 `--help` 核对可用参数。用户限制运行或要求只看记录时，遵循实际授权。
+
+- 新角色先 `refs` 盘点参考。能看图时用 `points` 记录原图位置，量不准的保留未知。检查 `draft` 输出的 `assumptions.json` 后再 `build`。默认参数只用于起稿，禁止沿用案例脸型来替代新角色设计。
+- 已有角色先 `inspect`，按既有参考摆动作。用 `capture` 保存多视角和 `rig.json`。下一轮 `--match` 保持镜头。保留图号、版本及图像摘要。
+- 只核对两张图时，直达 `points` 和 `review`。不要为了检查现有画面另建一个模型。页面上的点位能导出，也可以直接写同一格式的文件。
 
 ```sh
-python scripts/guide.py work/job.json work/r01 --pictures
-python scripts/guide.py work/job-next.json work/r02 --previous work/r01/report.json --pictures
+python ink.py review work/job.json work/r01 --pictures
+python ink.py review work/job-next.json work/r02 --previous work/r01/report.json --pictures
 ```
 
-先看 `next.md` 和其中列出的局部图。缺少图片时去掉 `--pictures`。按结果执行一项操作。
+先看 `next.md` 和其中列出的局部图。只给出坐标且未登记图片时去掉 `--pictures`。报告遇到 `hold` 先修输入，不把本轮计作失败。旧版报告须从原认可机位重新整理。按结果执行一项操作。
 
 |decision|操作|
 |---|---|

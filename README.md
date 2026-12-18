@@ -1,67 +1,92 @@
 # Ink Character · 二次元角色建模
 
-**简体中文** ｜ [English](README_EN.md)　 ·　 Enhanced Edition
+**简体中文** ｜ [English](README_EN.md)　　 [原版](https://github.com/fengran025-star/ink-character-original) ｜ **优化版 0.2.0**
 
-让 AI 从多角度参考建立角色，在 Blender 和实际展示端检查脸、表情、头发与动作。
+给能看图、运行本地工具的 AI 使用。从参考图起稿，也能接手 Blender 和 GLB 模型，按同一动作、同一机位修脸、表情和发束。
 
 <!-- local-gallery:start -->
-[![高木同学校服模型的全身、斜侧与闭眼笑，按成图、网格和灰模排列](gallery/showcase.png)](gallery/showcase.png)
+[![高木同学校服模型的全身、斜侧与闭眼笑，同机位的成图、网格和灰模](gallery/showcase.png)](gallery/showcase.png)
 
-[查看背面和更多角度](gallery/views.png)　·　图为历史项目的高木同学校服模型 R20。成图、网格、灰模取自同一时刻和机位。优化版尚未用它重新建模。
+[背面和更多角度](gallery/views.png)　·　高木同学校服造型 R20。每行从左到右依次是成图、网格、灰模。这组图来自原项目。
+
+> 《擅长捉弄人的高木同学》（原作山本崇一朗）的非官方建模练习，仅作效果展示。相关权利归各自权利人。项目与官方无关联，不提供该角色模型或素材下载。展示图片不在 MIT 许可范围内。
+
+### 正面像不像，先把两张图的眼距对齐
+
+[![双眼配准，左为动画正面参考局部，右为已有模型 R20，另看鼻尖、下巴和嘴角](gallery/landmarks.png)](gallery/landmarks.png)
+
+左侧摘自[电视动画《擅长捉弄人的高木同学》](https://takagi3.me/1st/)的正面画面，编号 06 是旧工程的参考图号。右侧是 R20。用双眼中心等比缩放、旋正，再看**没有用来对齐的下巴**。两边的颏底几乎在同一高度。原图笑线两端翘得更高，成图的笑线较平。如果要继续修，先看嘴角和眼神，保留下颌。帽檐挡住了发际线，这一帧不能用于判断发际高度。
+
+<details>
+<summary>查看轮廓取点工具</summary>
+
+![正面发型的左右边界采样](gallery/outline.png)
+
+同一张图上分行取左右外缘。遇到遮挡保留空值，转到侧面再定深度。两张工具截图使用已有素材展示操作。
+
+</details>
+
 <!-- local-gallery:end -->
+[下载独立技能包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-skill.zip) · [下载含安装器的工具包](https://github.com/fengran025-star/ink-character-enhanced/releases/download/v0.2.0/ink-character-enhanced-repo.zip) · [SKILL.md](skills/ink-character-enhanced/SKILL.md) · [工具索引](skills/ink-character-enhanced/references/tools.md)
 
-[技能入口](skills/ink-character-enhanced/SKILL.md) · [从图片开始](skills/ink-character-enhanced/references/build.md) · [已有模型](skills/ink-character-enhanced/references/studio.md) · [工具索引](skills/ink-character-enhanced/references/tools.md) · [历史案例](skills/ink-character-enhanced/references/evidence.md)
+## 怎么用
 
-## 你可以这样用
+安装后，把图片或项目交给 AI。可以直接说下面这样的话。
 
-> 我有正面、斜侧和一张笑脸参考。先告诉我缺哪些角度，把这张笑脸作为保护项。按自己的轮廓建立角色，给我看同机位的成图、网格和灰模。
+> 用 $ink-character-enhanced 看这组参考。先告诉我还缺哪些角度。保留我喜欢的笑脸，按这个角色自己的比例起稿，再给我看同机位的全身、网格和灰模。
 
-> 这是已有的 GLB。正面像，转过去眼神变了。先固定镜头，找出远眼从哪一个角度开始异常，别先改脸。
+> 这个 GLB 正面像，转过去眼神就变了。先摆到参考图的姿势，找出远眼从哪个角度开始不对。别改我认可的正面。
 
-**看图时随时说图号。** 可以只说“右边这一撮扭了”，也可以圈出范围、描期望的边线。AI 应先说明这种反馈方法，核对你喜欢的画面，再从同一姿势判断问题。缺少参考时先列出可用资料。按你的指令生成的补图须逐张确认用途。
+你可以随时说图号、圈出问题，或一笔描出想要的走线。AI 负责找图、量点、运行命令和整理结果。需要补图时，先由你决定是否生成，再逐张确认用途。没有回复的图保持待定。
 
-## 安装
+|手上有什么|AI 接下来做什么|
+|---|---|
+|[一张或一组参考图](skills/ink-character-enhanced/references/build.md)|按方向、表情和用途分类。把看得到的比例、指定值和未知深度分开，生成可编辑的静态初稿。|
+|[已有模型](skills/ink-character-enhanced/references/studio.md)|盘点网格与表情，按多个动作统一取景。保留镜头和画幅，改后复拍并输出差异区域。|
+|[画圈反馈或两幅图](skills/ink-character-enhanced/references/guide.md)|分开定位点、验收点和修形点。只有输入可比才评估修改，保护已认可的角度。|
+|[明确的三维对应点](skills/ink-character-enhanced/references/edit.md)|由多个机位求出局部修形候选，保留旧网格和回退依据。|
+|[发丝交叠或折线](skills/ink-character-enhanced/references/hair.md)|用原色、灰度、分色和几何交线区分遮挡、穿插与光照。|
 
-仓库版解压后，在根目录执行。只安装这个技能，遇到同名目录就停止。
+## 安装与升级
+
+**只安装技能**　把独立包解压到 `$CODEX_HOME/skills`，默认是 `~/.codex/skills`。确认入口为 `ink-character-enhanced/SKILL.md`。在新会话中调用 `$ink-character-enhanced`。其他 AI 可以直接读入口文件。
+
+**从工具包或仓库安装**　解压后进入根目录。依赖按任务准备，安装器不会联网下载软件或模型。
 
 ```sh
+python ink.py doctor
 python tools/install.py
 ```
 
-默认写入 `$CODEX_HOME/skills`，未设置时用 `~/.codex/skills`。可用 `--to` 选择其他技能父目录。单技能压缩包直接解压到技能父目录，保留 `ink-character-enhanced/SKILL.md`。新会话中调用 `$ink-character-enhanced`。其他代理可以直接读取入口文件。安装不会自动安装宿主软件或下载模型。
+已有同名目录时先用 `python tools/install.py --upgrade --dry-run` 查版本，再执行 `python tools/install.py --upgrade`。旧版备份到技能父目录旁的 `ink-character-backups`。遇到本地改动，先检查差异。只有决定整份备份并替换时才加 `--backup-modified`。可用 `--to` 指定其他技能父目录。
 
-## 按任务准备环境
+## 给 AI 的命令示例
 
-|任务|需要什么|
-|---|---|
-|整理参考、标点、计算比例、读取 GLB 结构|Python 3.10+。离线标注页使用支持本地 SHA-256 的现代浏览器。|
-|截面提取、局部图、叠图、圈画和展示板|`python -m pip install "Pillow>=10"`，建议使用独立环境。|
-|建形、拍摄、交线和形态键|带 Python、NumPy 和 glTF 功能的 Blender。目标接口为 4.5 LTS 至 5.x，实际兼容性待验证。|
-|分色中的发缘和远眼扫描|Node.js。按原项目使用 24 系列即可。|
-|可选输入|矢量路径用 `python -m pip install svgpathtools`。选帧用 FFmpeg。网页拍摄用 Chrome 与 `playwright-core`。旧工程的 Three.js 和 HairMesh 仅在相应预设中需要。|
-
-## 快速开始
-
-以下命令在 [skills/ink-character-enhanced](skills/ink-character-enhanced) 内执行。`work` 替换为单独的工作目录，输出文件和拍摄目录用新名字。
-
-**只有设定图**　把原图放入 `work/refs`。AI 先用 `refs.py --init` 建索引，按角度与用途补标记。复杂背景可以在 [trace.html](skills/ink-character-enhanced/scripts/trace.html) 点轮廓。单图只能推断深度，缺失方向单独保留。见[普通图片到编辑网格](skills/ink-character-enhanced/references/build.md)。
-
-**已有模型**　把 `work/hero.glb` 换成可信的 .blend 或资源齐全的 GLB。
+在仓库根目录或技能目录运行。把 `work` 换成独立工作目录。下面假定两份模型已在手，输出使用新路径。
 
 ```sh
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/studio.py -- work/hero.glb work/take01
-python scripts/guide.py work/take01/job.json work/r01
-python scripts/board.py work/take01/job.json work/r01/report.json work/overview.png current-front current-right current-profile current-back
+python ink.py doctor --json
+python ink.py inspect work/hero.glb work/summary.json
+python ink.py capture work/hero.glb work/take01 --board
+python ink.py capture work/revision.glb work/take02 --match work/take01/rig.json
+python ink.py compare work/take01/job.json work/take02/job.json work/diff
 ```
 
-**局部返修**　用 [marks.html](skills/ink-character-enhanced/scripts/marks.html) 读机位表，给稳定点和独立验收点分别命名。按[反馈与检查](skills/ink-character-enhanced/references/guide.md)读取 `next.md` 与当前最需要的图。修改后用 `--match` 与原机位复拍。恢复依据是被认可的版本。数值下降仍要看神情和轮廓。
+从图片开始时走 `refs → points → draft → build`。[量点示例](skills/ink-character-enhanced/references/guide.md#points)可直接写入坐标。`python ink.py annotate` 打开可选的离线复核页，可续改和导出同一份标注。`review` 先检查文件、机位和点位。遇到 `hold` 先修输入。AI 只需先读 `next.md` 和选中的局部图。
 
-## 适用范围
+|任务|依赖|
+|---|---|
+|基本命令、整理参考、读取 GLB、计算已有点位|Python 3.10+|
+|从图片记录点位、对比、排版|`python -m pip install "Pillow>=10"`|
+|建形、拍摄、网格与动作|带 Python、NumPy 和 glTF 的 Blender，按 4.5 LTS 至 5.x 接口编写。Cycles 自动选设备，可指定 `--device cpu`。|
+|按需使用|分色扫描用 Node.js。取帧用 Node.js 和 FFmpeg。矢量路径用 svgpathtools。浏览器拍摄及历史预设见[工具索引](skills/ink-character-enhanced/references/tools.md)。|
 
-- 新角色从自己的比例、造型与姿势出发。[历史预设](skills/ink-character-enhanced/references/runtime.md)保留原图纸算法与运行端细节，只有明确选择时使用。
-- 编辑网格需要继续完成局部布线、材质、表情、绑定和动作。几何分色无法完整呈现透明和自定义着色器，最终效果请在目标显示端复核。
-- 这是优化版的公开评阅版本。新增功能经过源码、接口和包结构检查，未开展独立建模复现、实机渲染或性能测试。历史成果和新工具的能力范围分别记录。
+静态初稿还要继续处理局部布线、动作、绑定与材质。新增 Blender 流程未另行建模、实机渲染或测速。`doctor` 只检查能否找到程序和依赖。
 
-[旧版公开评阅仓库](https://github.com/fengran025-star/ink-character-original) · [来源和采用范围](skills/ink-character-enhanced/references/sources.md) · [许可说明](NOTICE.md) · [LICENSE](LICENSE)
+## 来源与许可
 
-运行 `python tools/package.py` 生成仓库包和独立技能包，默认不带展示图片。本次开放独立评阅，许可范围见上方说明。
+[原版](https://github.com/fengran025-star/ink-character-original)保留真实制作过程中的参数和失败案例。优化版将这些判断拆成可替换的步骤和本地工具。采用新角色时，使用自己的参考、姿势和比例。
+
+自有代码、原创说明和接口示例采用 [MIT](LICENSE)。[使用范围与署名](NOTICE.md) · [研究来源](skills/ink-character-enhanced/references/sources.md) · [历史案例](skills/ink-character-enhanced/references/evidence.md)
+
+`python tools/package.py` 生成独立技能包与带安装器的工具包。两者均不包含展示图片。

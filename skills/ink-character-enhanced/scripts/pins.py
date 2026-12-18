@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from guide import digest, hashed, local, read
+from guide import digest, hashed, local, read, verify_report
 
 
 def positive(cfg, key, default):
@@ -167,7 +167,8 @@ def geometry_guard(mesh,old,new,cfg):
 
 
 def fit(cfg, job, report, folder):
-    if report["schema"]!="ink-review-1" or digest(job)!=report["source_hash"]:
+    verify_report(report)
+    if report["schema"]!="ink-review-2" or digest(job)!=report["source_hash"]:
         raise ValueError("Report does not match job")
     if report["decision"] in {"hold","revert","unchanged","change_method"}:
         raise ValueError("Resolve review decision before fitting")

@@ -31,6 +31,20 @@
 
 [作者的讨论帖](https://www.reddit.com/r/TopologyAI/comments/1ylfejn/i_am_creating_a_codex_skill_for_modeling_faces/)对应 GrinningStudios 的工作流。其技能与 icesixgod 的早期项目存在继承关系。对照时按一条演进线理解，不能当作两组独立实测。研究记录、示例图和模型的使用范围分别看各自声明。
 
+## 0.2 补查
+
+下表链接固定在本轮实际查看的提交，日期为提交的 UTC 日期。这五份代码树中没有查到独立的明确授权文件，限于阅读和比较思路。这里没有打包其脚本或内容。用户的本地任务无需安装这些项目。
+
+|项目与日期|核对的文件|在这里的取舍|
+|---|---|---|
+|[TypeDreamMoon/DreamBlenderAnime](https://github.com/TypeDreamMoon/DreamBlenderAnime/tree/b60d51f1e658dad2fdaff6cad3e1c0cadf894439) · 2026-12-18|[dream.py](https://github.com/TypeDreamMoon/DreamBlenderAnime/blob/b60d51f1e658dad2fdaff6cad3e1c0cadf894439/skills/dream-blender-anime-character/tools/dream.py)、[forms.py](https://github.com/TypeDreamMoon/DreamBlenderAnime/blob/b60d51f1e658dad2fdaff6cad3e1c0cadf894439/skills/dream-blender-anime-character/tools/forms.py)、[install.py](https://github.com/TypeDreamMoon/DreamBlenderAnime/blob/b60d51f1e658dad2fdaff6cad3e1c0cadf894439/install.py)|比较入口、参数化建形和升级时的数据保护。这里将实测、指定和假设分开输出。安装只取清单内文件，替换前保留旧版。|
+|[STAR-FALL-00/multiview-character-studio](https://github.com/STAR-FALL-00/multiview-character-studio/tree/ccb9ab0ee05681a861b4a0136f3c62b45af316a5) · 2026-12-13|[build_sections.py](https://github.com/STAR-FALL-00/multiview-character-studio/blob/ccb9ab0ee05681a861b4a0136f3c62b45af316a5/scripts/build_sections.py)、[check_surfaces.py](https://github.com/STAR-FALL-00/multiview-character-studio/blob/ccb9ab0ee05681a861b4a0136f3c62b45af316a5/scripts/check_surfaces.py)、[fit_views.py](https://github.com/STAR-FALL-00/multiview-character-studio/blob/ccb9ab0ee05681a861b4a0136f3c62b45af316a5/scripts/fit_views.py)|核对截面、成组求交和多视角拟合。这里把可见交线和几何相交分别记录，截面只约束已观测的方向。|
+|[ycwdjb599-hub/anime-character-studio](https://github.com/ycwdjb599-hub/anime-character-studio/tree/5a357feaf2b9271c8cddc4421896bba1c6751240) · 2026-12-18|[studio.py](https://github.com/ycwdjb599-hub/anime-character-studio/blob/5a357feaf2b9271c8cddc4421896bba1c6751240/skills/anime-character-studio/scripts/studio.py)、[portrait.py](https://github.com/ycwdjb599-hub/anime-character-studio/blob/5a357feaf2b9271c8cddc4421896bba1c6751240/skills/anime-character-studio/scripts/portrait.py)、[review.py](https://github.com/ycwdjb599-hub/anime-character-studio/blob/5a357feaf2b9271c8cddc4421896bba1c6751240/skills/anime-character-studio/scripts/review.py)|比较程序发现与任务分流。doctor 只探测已知路径和包信息，子命令交给已有工具。不在探测时启动建模程序。|
+|[lan23333/blender-anime-skills](https://github.com/lan23333/blender-anime-skills/tree/8651f73e593901da3094e6ec67e1e5db54968775) · 2026-12-15|[build_strands.py](https://github.com/lan23333/blender-anime-skills/blob/8651f73e593901da3094e6ec67e1e5db54968775/plugins/blender-anime/skills/hair/scripts/build_strands.py)、[compare_views.py](https://github.com/lan23333/blender-anime-skills/blob/8651f73e593901da3094e6ec67e1e5db54968775/plugins/blender-anime/skills/review/scripts/compare_views.py)、[scene_check.py](https://github.com/lan23333/blender-anime-skills/blob/8651f73e593901da3094e6ec67e1e5db54968775/plugins/blender-anime/skills/guide/scripts/scene_check.py)|核对发束生成、对照条件和场景检查。这里把图像摘要、真实渲染设备和投影放在回退判定之前。|
+|[GF007/character-modeling-skill](https://github.com/GF007/character-modeling-skill/tree/0f80f2ced1094f9b9344bffc465467c73be9f68e) · 2026-12-16|[glb_summary.py](https://github.com/GF007/character-modeling-skill/blob/0f80f2ced1094f9b9344bffc465467c73be9f68e/skills/character-modeling/scripts/glb_summary.py)、[iterations.md](https://github.com/GF007/character-modeling-skill/blob/0f80f2ced1094f9b9344bffc465467c73be9f68e/skills/character-modeling/references/iterations.md)|检查 GLB 统计口径和重复修正记录。这里按存储图元计数，和场景实例分开说明。相同输入不再累计失败。|
+
+设备选择对照 [Blender Cycles GPU 手册](https://docs.blender.org/manual/en/5.0/render/cycles/gpu_rendering.html)与 [Cycles 首选项实现](https://github.com/blender/blender/blob/main/intern/cycles/blender/addon/properties.py)。可选后端随平台、驱动和构建变化。程序记录实际选择，不能根据显卡型号推断某次使用的渲染设备。
+
 ## 其他查阅项目
 
 以下项目在所查快照中未确认可直接分发的统一许可。只记录观察，不含原代码、示例文件或资源。

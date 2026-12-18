@@ -1,5 +1,6 @@
 """Compare observable facial changes on matched stills. No rig channels are read."""
 from math import isfinite
+from camera_match import compatible
 from landmarks import point, xy
 
 
@@ -53,7 +54,9 @@ def compare(spec, views, hashes, minimum):
         return dict(info,status="unknown",reason=reason)
     if not a.get("pose") or not a.get("camera"):
         return skip("missing_pose_or_camera")
-    for name in ("camera","pose","size","lens","angle","pitch","projection","mirror","clip_from_world"):
+    if ("clip_from_world" in a or "clip_from_world" in b) and not compatible(a.get("clip_from_world"),b.get("clip_from_world")):
+        return skip("different_projection")
+    for name in ("camera","pose","size","lens","angle","pitch","projection","mirror"):
         if a.get(name)!=b.get(name):
             return skip("different_"+name)
     if not all(k in a and a[k] is not None for k in ("angle","pitch")):

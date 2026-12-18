@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+gallery export-ignore
+gallery/** export-ignore

@@ -2,6 +2,21 @@
 
 在含 `SKILL.md` 的目录运行命令。所有输入只用可信本地文件，先备份。拍摄使用独立的 Blender 后台进程，打开文件和求值但不保存原工程。先关闭自动脚本。禁用脚本后若驱动器失效，改用已烘焙的可信副本。先确认外部贴图可用。
 
+## 常用入口
+
+使用 `ink.py` 时，AI 可以从仓库根目录或技能目录运行。先选择现有的文件类型。`doctor` 不会执行渲染或修改偏好。
+
+```sh
+python ink.py doctor --json
+python ink.py inspect work/hero.glb work/summary.json
+python ink.py inspect work/hero.blend work/inventory
+python ink.py capture work/hero.blend work/take01 --device auto --board
+python ink.py capture work/hero-v2.blend work/take02 --match work/take01/rig.json
+python ink.py compare work/take01/job.json work/take02/job.json work/changed
+```
+
+`--board` 另需 Pillow，自动使用前六个或全部不足六个机位。内部检查未通过时先读拍摄目录下的 `review/next.md`。同一个输出目录只能写一次。下文的底层调用与这些命令二选一。
+
 ## 1　先看有什么
 
 ```sh
@@ -20,8 +35,9 @@ python scripts/board.py work/take01/job.json work/round01/report.json work/overv
 ```
 
 - 无配置时拍当前帧。默认图号依次为 `current-front, current-left, current-right, current-profile, current-opposite, current-back`，水平角为 0°、−35°、35°、90°、−90°、180°。角色朝 −Y、+Z 向上，正水平角把相机移向 +X，正俯仰表示机位高于目标。角色朝向不同，让第一机位对准其真实正面，修改其余角度。
-- 自动框选以第一个姿势的所有目标顶点为准，六个方向共用中心、取景跨度和裁切范围。每一行是同一时刻。后续姿势如果被截断，`clipped` 会列出目标名。调第一轮留白并统一重拍，别单独缩放问题图。
-- 单独拍摄时给 `--settings examples/studio.json` 或另建工作配置。示例比默认增加低机位，图号按该文件。`size` 是输出像素。`margin` 为每边预留的比例。默认用 CPU Cycles 12 样本、独立背景和固定灯光。`engine:"eevee"` 需要对应 Blender 版本和可用图形环境。`samples` 仅控制 Cycles。拍摄目录不能已存在。
+- 多姿势首拍默认 `--framing all`，先求所有姿势的目标范围，再共用中心和跨度。多一次几何求值，不重复拍摄。单姿势或显式 `--framing first` 只用第一帧范围。检查 `clipped` 的对象名，统一调整留白。`--match` 固定已有镜头，不能再指定自动取景。
+- 单独拍摄时给 `--settings examples/studio.json` 或另建工作配置。示例比默认增加低机位，图号按该文件。`size` 是输出像素。`margin` 为每边预留的比例。默认用 Cycles 12 样本、独立背景和固定灯光。`engine:"eevee"` 需要对应 Blender 版本和可用图形环境。`samples` 仅控制 Cycles。拍摄目录不能已存在。
+- `--device auto` 在 macOS 尝试 Metal，其余系统依次查 OptiX、CUDA、HIP、oneAPI。选一个可用设备，未找到时用 CPU。可指定 `cpu / optix / cuda / hip / metal / oneapi`。遇到可捕获的 GPU 渲染失败时用 CPU 重试，进程异常退出不能自动恢复。只改变后台进程中的偏好。看 `job.json` 的 `backend.warnings` 和每个机位的 `render`，跨设备比较原色时两次重拍要用同一后端。
 - `include` 列入镜对象名。未填时选活动视图层可见且允许渲染的网格、表面、普通曲线和文字。`focus` 只控制取景范围，其余 include 对象仍参与遮挡。只想看脸时保留头发与衣领，focus 选脸。整个模型仅有一件网格时先用独立编辑副本建立局部分组或改用原摄像机拍近景，不依靠文件名猜测。
 - 例子使用假设名称，先替换为 inventory 中的对象、材质槽号、帧和键名。姿势 `id` 是这次取样的唯一名，`pose` 是头颈和整体动作名。对比表情时保持相同 pose，改变 expression 所在帧或 `keys`。不要把两种不同的头部动作写成相同姿势。
 
@@ -64,7 +80,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 python scripts/changes.py work/take01/job.json work/take02/job.json work/changed
 ```
 
-- 前一份用认可版。图号、姿势、角度、矩阵、帧、临时覆盖、尺寸须一致。`--match` 沿用原有对象清单及 ID。增加对象或改名后需给两版显式定义对应取景与对象范围，不能把缺失项当作已检查。
+- 前一份用认可版。必须使用有限、满秩的 4×4 投影矩阵。逐项容差为 `1e-6 × (1 + max(|a|, |b|))`，仅消化浮点舍入。颜色通道另核渲染设备、引擎和样本信息。图号、姿势、角度、矩阵、帧、临时覆盖、尺寸须一致。`--match` 沿用原有对象清单及 ID。增加对象或改名后需给两版显式定义对应取景与对象范围，不能把缺失项当作已检查。
 - 先读 `changes.json`。identical 只指该通道图片字节相同，below_cutoff 只是没有超过所选像素门槛。changed 给出范围及像素数，优先给保护机位出图。missing、incompatible、different_projection 和 confirm_camera 先补证据。可选 `--channel clay`、`--channel wire` 或 `--channel flat`。`--cards 4` 控制图数，`--cutoff 12` 取 8 位最大通道差，光照噪声也会触发。
 - 图中依次是定位、认可版、候选版、半透明叠图。临近角度和另一侧仍要看。缺少投影矩阵的图只能在确认两次相机完全等效后加 `--confirm-camera`。程序无法判断镜头外的比例或未提供的姿势。
 

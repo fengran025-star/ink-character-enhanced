@@ -216,6 +216,55 @@ def details(parent,rows,spec,factor):
         yield child
 
 
+def network(spec,factor,palette):
+    """Build a shared, explicitly indexed patch network. No implicit welding."""
+    ident=spec["id"]
+    net=spec["net"]
+    points,faces,shades=net["points"],net["faces"],net["shades"]
+    if (not ident or len(ident.encode())>63 or ident in bpy.data.objects or not points or
+            not all(valid(p,3) for p in points) or len(faces)!=len(shades) or not faces):
+        raise ValueError("Check named network and one shade per face")
+    degree={}
+    used=set()
+    for face in faces:
+        if (len(face)<3 or len(set(face))!=len(face)
+                or not all(type(i) is int and 0<=i<len(points) for i in face)):
+            raise ValueError(ident+": invalid patch face")
+        used.update(face)
+        for i,j in zip(face,face[1:]+face[:1]):
+            edge=min(i,j),max(i,j)
+            degree[edge]=degree.get(edge,0)+1
+    if len(used)!=len(points) or any(k>2 or k==1 and net["closed"] for k in degree.values()):
+        raise ValueError(ident+": incomplete or multiply connected seam")
+    geo=bpy.data.meshes.new(ident)
+    geo.from_pydata([scale(p,factor) for p in points],[],faces)
+    if geo.validate() or len(geo.polygons)!=len(faces):
+        raise ValueError(ident+": invalid topology")
+    slots={s:i for i,s in enumerate(dict.fromkeys(shades))}
+    for key in slots:
+        geo.materials.append(material(palette[key]))
+    for face,shade in zip(geo.polygons,shades):
+        face.material_index=slots[shade]
+        face.use_smooth=True
+    edit=bmesh.new()
+    try:
+        edit.from_mesh(geo)
+        if any(e.calc_length()<=1.e-10 for e in edit.edges) or any(f.calc_area()<=1.e-18 for f in edit.faces):
+            raise ValueError(ident+": collapsed support loop")
+        bmesh.ops.recalc_face_normals(edit,faces=list(edit.faces))
+        edit.to_mesh(geo)
+    finally:
+        edit.free()
+    geo.update()
+    obj=bpy.data.objects.new(ident,geo)
+    bpy.context.scene.collection.objects.link(obj)
+    for label,indices in net["zones"].items():
+        if not indices or any(type(i) is not int or not 0<=i<len(points) for i in indices):
+            raise ValueError("Invalid selection region "+label)
+        obj.vertex_groups.new(name=label).add(indices,1.,"REPLACE")
+    return obj
+
+
 def main(args):
     if not bpy.app.background or bpy.data.filepath or bpy.data.is_dirty:
         raise ValueError("Use a fresh background process with --factory-startup and no project open")
@@ -236,8 +285,11 @@ def main(args):
     scene["ink.source_scale"]=mm or 0.
     created=[]
     for cfg in job["parts"]:
-        if sum(k in cfg for k in ("rings","path","rows"))!=1:
+        if sum(k in cfg for k in ("rings","path","rows","net"))!=1:
             raise ValueError("Choose a single representation per part")
+        if "net" in cfg:
+            created.append(network(cfg,factor,job["palette"]))
+            continue
         rows=cfg["rings"] if "rings" in cfg else sweep(cfg)
         parent=mesh(cfg,rows,factor)
         created.append(parent)

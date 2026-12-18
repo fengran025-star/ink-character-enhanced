@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix,Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from camera_match import compatible
 from guide import read,digest,hashed,ID
 from glb import inspect
 from raster import Raster,encode,geometry
@@ -112,6 +113,92 @@ def light(stage,label,axis,power):
     obj=bpy.data.objects.new(label,data)
     obj.rotation_euler=Vector(axis).to_track_quat("Z","Y").to_euler()
     stage.collection.objects.link(obj)
+
+
+DEVICES=("auto","cpu","optix","cuda","metal","hip","oneapi")
+
+
+def select_device(stage,request):
+    """Use preferences of this disposable process only. Never save them."""
+    if request not in DEVICES:
+        raise ValueError("Unknown Cycles device")
+    state={"requested":request,"selected":"CPU","warnings":[]}
+    stage.cycles.device="CPU"
+    if request=="cpu":
+        return state
+    addon=bpy.context.preferences.addons.get("cycles")
+    if not addon:
+        state["warnings"].append("Cycles device preferences unavailable, using CPU")
+        return state
+    prefs=addon.preferences
+    choices=("METAL",) if sys.platform=="darwin" else ("OPTIX","CUDA","HIP","ONEAPI")
+    if request!="auto":
+        choices=(request.upper(),)
+    for backend in choices:
+        try:
+            prefs.compute_device_type=backend
+            if hasattr(prefs,"get_devices_for_type"):
+                options=prefs.get_devices_for_type(backend)
+            else:
+                prefs.refresh_devices()
+                options=prefs.devices
+            usable=[d for d in options if d.type==backend and getattr(d,"meets_driver_requirement",True)]
+            if not usable:
+                continue
+            chosen=usable[0].id
+            for d in prefs.devices:
+                d.use=(d.type==backend and d.id==chosen)
+            if not any(d.use and d.type==backend for d in prefs.devices):
+                continue
+            stage.cycles.device="GPU"
+            state.update(selected=backend)
+            return state
+        except (AttributeError,TypeError,ValueError,RuntimeError) as exc:
+            state["warnings"].append(backend+" probe: "+type(exc).__name__)
+    state["warnings"].append("No compatible "+request+" device, using CPU")
+    return state
+
+
+def color_pass(stage,path,device):
+    stage.render.filepath=str(path)
+    def render():
+        out=bpy.ops.render.render(write_still=True,scene=stage.name)
+        if "FINISHED" not in out or not path.is_file() or path.stat().st_size<24:
+            raise RuntimeError("No complete colour pass at "+path.name)
+    try:
+        render()
+    except RuntimeError as exc:
+        if device["selected"] in {"CPU","EEVEE"}:
+            raise
+        # A Python exception is recoverable. Driver or process crashes require a CPU restart.
+        device["warnings"].append(path.name+": "+device["selected"]+" render failed, retrying on CPU")
+        print("Cycles retry:",exc,file=sys.stderr)
+        stage.cycles.device="CPU"
+        device["selected"]="CPU"
+        render()
+    return device["selected"]
+
+
+def union_fit(scene,poses,names,focus,views,margin,size):
+    """Conservative object bounds. No image passes or whole meshes cached in this traversal."""
+    bounds={name:[] for name in names}
+    for pose in poses:
+        restore=set_pose(scene,pose)
+        try:
+            graph=bpy.context.evaluated_depsgraph_get()
+            for name in names:
+                obj=scene.objects[name].evaluated_get(graph)
+                corners=np.asarray(obj.bound_box,dtype=float)
+                if corners.shape!=(8,3) or np.all(corners==-1.) or not np.isfinite(corners).all():
+                    raise ValueError(name+": missing evaluated bounds for "+pose["id"])
+                m=np.asarray(obj.matrix_world,dtype=float)
+                bounds[name].append(corners@m[:3,:3].T+m[:3,3])
+        finally:
+            for key,old,_ in restore:
+                key.value=old
+            bpy.context.view_layer.update()
+    points={name:(np.concatenate(values),) for name,values in bounds.items()}
+    return fit(points,focus,views,margin,size)
 
 
 def setup(cfg):
@@ -263,6 +350,16 @@ def review(source,scene,catalog,args):
     samples=cfg.setdefault("samples",12)
     cfg.setdefault("margin",.075)
     cfg.setdefault("engine","cycles")
+    if baseline and args.framing:
+        raise ValueError("--match always keeps the saved framing")
+    cfg.setdefault("framing","all" if len(poses)>1 else "first")
+    cfg.setdefault("device","auto")
+    if args.framing:
+        cfg["framing"]=args.framing
+    if args.device:
+        cfg["device"]=args.device
+    if cfg["framing"] not in ("all","first"):
+        raise ValueError("framing must be all or first")
     if (len(size)!=2 or not all(type(n) is int and 64<=n<=8192 for n in size)
             or size[0]*size[1]>16777216 or type(samples) is not int or not 1<=samples<=4096):
         raise ValueError("Check output size or sample count")
@@ -279,7 +376,12 @@ def review(source,scene,catalog,args):
     cfg["include"],cfg["focus"]=names,focus
     ids,slots=assign(cfg,names)
     stage=setup(cfg)
+    device=(select_device(stage,cfg["device"]) if cfg["engine"]=="cycles" else
+            {"requested":"eevee","selected":"EEVEE","warnings":[]})
+    print("Capture backend",device)
     locked=baseline["fit"] if baseline else None
+    if not locked and cfg["framing"]=="all":
+        locked=union_fit(scene,poses,names,focus,shots,cfg["margin"],size)
     rows=[]
     model_sha=hashed(source)
     catalog["model_sha256"]=model_sha
@@ -296,7 +398,7 @@ def review(source,scene,catalog,args):
             clip,view=position(stage,s,locked,size)
             if baseline:
                 saved=baseline["matrices"][stem]
-                if not np.allclose(clip,saved,rtol=1.e-6,atol=1.e-6):
+                if not compatible(clip.tolist(),saved):
                     raise ValueError(stem+": camera could not be reproduced")
             raster=Raster(size,clip,view)
             clipped=[]
@@ -318,10 +420,9 @@ def review(source,scene,catalog,args):
                 save(root/row["runs"],dict(width=size[0],height=size[1],frame=pose["frame"],
                     clip_from_world=clip.tolist(),ids=ids,rows=encode(obj),pose_controls=pose.get("keys",{}),
                     model_sha256=model_sha,source_type=source.suffix.lower()),compact=True)
-            stage.render.filepath=str(root/row["image"])
-            ok=bpy.ops.render.render(write_still=True,scene=stage.name)
-            if "FINISHED" not in ok or not (root/row["image"]).is_file():
-                raise RuntimeError(stem+": colour render failed")
+            actual=color_pass(stage,root/row["image"],device)
+            row["render"]={"engine":cfg["engine"],"device":actual,
+                           "samples":samples if cfg["engine"]=="cycles" else None}
             row["sha256"]={k:hashed(root/row[k]) for k in ("image","mask","labels","clay","wire")}
             if row.get("runs"):
                 row["sha256"]["runs"]=hashed(root/row["runs"])
@@ -335,7 +436,9 @@ def review(source,scene,catalog,args):
         del parts
     save(root/"rig.json",dict(schema="ink-rig-1",settings=cfg,fit=locked,rig_hash=digest([cfg,locked]),
                              matrices={v["id"]:v["clip_from_world"]for v in rows}))
-    save(root/"job.json",dict(revision=args.revision or root.name,views=rows))
+    save(root/"job.json",dict(revision=args.revision or root.name,views=rows,backend=device))
+    if device["warnings"]:
+        print("Capture notes",device["warnings"])
     if source!=source.resolve() or hashed(source)!=model_sha:
         raise RuntimeError("Source changed during capture. Repeat in a new folder.")
 
@@ -345,6 +448,8 @@ if __name__=="__main__":
     parser.add_argument("model",type=Path)
     parser.add_argument("out",type=Path)
     parser.add_argument("--revision")
+    parser.add_argument("--device",choices=DEVICES)
+    parser.add_argument("--framing",choices=("first","all"))
     options=parser.add_mutually_exclusive_group()
     options.add_argument("--settings",type=Path)
     options.add_argument("--match",type=Path)

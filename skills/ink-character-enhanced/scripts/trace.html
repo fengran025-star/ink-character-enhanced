@@ -6,11 +6,12 @@
 <title>Ink Character · 轮廓与曲线</title>
 <style>
 *{box-sizing:border-box}html{font:15px/1.58 system-ui,sans-serif;color:#dce9ec;background:#121d27}main{max-width:1350px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;margin:auto;padding:20px}h1{font-size:23px;margin:0 0 10px}small,p{color:#adc3c8}p{margin:.6em 0}section{min-width:0}aside{background:#1b2a36;border:1px solid #304653;border-radius:14px;padding:17px}label,nav{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}button,input,select{max-width:100%;padding:7px;border:1px solid #466170;border-radius:7px;background:#243946;color:inherit;font:inherit}input:not([type=file]){width:130px}input[type=checkbox]{width:auto}button{cursor:pointer;padding:7px 11px}button:hover{border-color:#90ebd8}.go{background:#a2e4d3;color:#10232d;font-weight:600}button:focus-visible,canvas:focus-visible{outline:2px solid white}#frame{display:grid;justify-items:center;background:#22313e;border-radius:10px;overflow:hidden;margin-top:13px}canvas{display:block;cursor:crosshair;max-width:100%;max-height:77vh;width:auto;height:auto;touch-action:manipulation}#list{white-space:pre-wrap;font-size:13px;overflow-wrap:anywhere}#tip{color:#a4eadb}#message{color:#ffd3a7;min-height:1.5em}hr{border:0;border-top:1px solid #37505a;margin:17px 0}[hidden]{display:none!important}@media(max-width:760px){main{grid-template-columns:1fr;padding:11px}}
+.group{display:flex;align-items:center;gap:10px;margin-bottom:15px}h1{margin:0;font-size:21px}h1 span{font-size:16px;border-left:1px solid #425663;padding-left:14px;margin-left:14px;font-weight:500;color:#b6cbd6}svg{width:28px;height:28px}html{background:#101b26;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:14px}button,.load{padding:7px 12px}aside{background:#192b39;border-radius:11px}input,button,select,.load{background:#203341;border:1px solid #3b5262;color:inherit}.load{position:relative;cursor:pointer;border-radius:6px;margin:0}#file{position:absolute;width:1px;height:1px;opacity:0}.load:focus-within{outline:2px solid #82ebcf}#filename{font:13px Consolas,monospace;color:#a3bbc7;flex:1;overflow-wrap:anywhere}#frame{grid-template-columns:minmax(0,1fr);border:1px solid #334857;min-height:180px;background-color:#192b39;background-image:radial-gradient(#3a4c5b 1px,transparent 1px);background-size:22px 22px}#progress{height:3px;background:#314452;border-radius:3px;margin-top:12px;overflow:hidden}#progress i{display:block;background:#82ebcf;height:100%;transition:width .16s}#tip{margin-top:12px}.go{background:#82ebcf}.actions{display:flex;gap:7px}#message:empty{display:none}
 </style>
 <main>
 <section>
-<h1>Ink Character　轮廓与曲线</h1>
-<nav><input aria-label="选择图片" type="file" accept="image/png,image/jpeg,image/webp" id="file"><button id="undo">撤销一点</button><button id="clear">清空当前</button></nav>
+<div class="group"><svg viewBox="0 0 32 32" fill="none" stroke="#82ebcf" stroke-width="2.4"><path d="M11 3H4v8M21 3h7v8M11 29H4v-8M21 29h7v-8"/><path d="M16 8v16M9 16h14"/><circle cx="16" cy="16" r="5" fill="#142730"/></svg><h1>Ink Character<span>轮廓与曲线</span></h1></div>
+<nav><label class="load">选择图片<input aria-label="选择图片" type="file" accept="image/png,image/jpeg,image/webp" id="file"></label><span id="filename">本地图片</span><div class="actions"><button id="undo">撤销一点</button><button id="clear">清空当前</button></div></nav><div id="progress"><i id="bar"></i></div>
 <div id="tip" aria-live="polite">选择本地图片。文件和坐标只在此页内使用。</div>
 <div id="frame"><canvas id="pic" width="700" height="620" aria-label="标出观察点"></canvas></div>
 <div id="message" role="alert"></div>
@@ -52,6 +53,9 @@ function act(fn){return ()=>{try{msg('');fn()}catch(e){msg(e.message)}}}
 function clear(){points=[];draw()}
 function draw(){
  const f=form(),n=levels(),i=points.length
+ $('filename').textContent=image?image.name:'本地图片'
+ $('progress').hidden=!f
+ $('bar').style.width=(f&&n>=3?100*i/(3+2*n):0)+'%'
  $('mode').disabled=!!(i||results.length)
  $('file').disabled=!!i||(!f&&!!results.length)
  $('count').disabled=!!(i||results.length)
@@ -73,8 +77,8 @@ function draw(){
    line(points[2][0],0,points[2][0],c.height,'#ffda83')
    for(let k=0;k<n;k++){
     const y=level(k)
-    line(0,y,c.width,y,k===step?'#38f5dd':'#91bcbc66')
-    if(points[4+2*k])line(points[3+2*k][0],y,points[4+2*k][0],y,'#fea575')
+    line(0,y,c.width,y,k===step?'#38f5dd':'#91bcbc33')
+    if(points[4+2*k])line(points[3+2*k][0],y,points[4+2*k][0],y,'#192c3f90')
    }
   }
  }else{
@@ -82,7 +86,7 @@ function draw(){
   for(const row of results)stroke(row.uv.map(([x,y])=>[x*c.width,y*c.height]),row.closed,'#88bbb8')
   stroke(points,$('closed').checked,'#38f5dd')
  }
- for(const [x,y]of points){g.fillStyle='#ff705f';g.strokeStyle='#fff';g.beginPath();g.arc(x,y,size*2.6,0,Math.PI*2);g.fill();g.stroke()}
+ for(const [x,y]of points){g.fillStyle='#71f1d1';g.strokeStyle='#153644';g.beginPath();g.arc(x,y,size*3.2,0,Math.PI*2);g.fill();g.stroke()}
  function stroke(arr,closed,color){
    for(let j=1;j<arr.length;j++)line(...arr[j-1],...arr[j],color)
    if(closed&&arr.length>=3)line(...arr[arr.length-1],...arr[0],color)

@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import re
 
+from camera_match import compatible, valid_clip
 from landmarks import solve
 from response import compare as compare_response
 
@@ -42,7 +43,7 @@ def local(folder, file):
 def signature(view, policy, ref_sha):
     # Do not compare observations taken with a different reference or camera.
     spec = {k:view.get(k) for k in ("group","pose","time","camera","angle","pitch","lens",
-             "size","reference_size","mirror","scale_pair","frame","reference","projection","source","clip_from_world","pose_controls")}
+             "size","reference_size","mirror","scale_pair","frame","reference","projection","source","clip_from_world","pose_controls","render")}
     spec["reference_sha"] = ref_sha
     spec["labels"] = {k:[m["role"],m.get("ref"),m.get("confidence",1.)]
                       for k,m in view.get("marks",{}).items()}
@@ -58,44 +59,6 @@ def add(items, rank, code, shot, message, detail=None, region=None):
     if region is not None:
         row["focus"]=region
     items.append(row)
-
-
-def registered(view, result, prior, events, policy):
-    fit = result.get("fit", {})
-    label = view["id"]
-    protected = result["protect"] or bool(prior and prior["protect"])
-    result["protect"] = protected
-    if fit.get("status") == "blocked":
-        add(events, 0, "anchors", view, "重选可见且分散的定位点，检查镜像与眼线。", fit["reason"])
-    if fit.get("status") == "review":
-        add(events, 2, "hold", view, "补第三个稳定点和独立验收点，复核被排除的标注。", fit["rejected"])
-    if prior:
-        same = result["basis"] == prior["basis"]
-        if not same:
-            add(events, 0 if protected else 2, "setup", view, "机位、参考或标注规则变化，重新取得可比画面。")
-        elif protected:
-            before = prior.get("fit", {}).get("measurements", {})
-            now = fit.get("measurements", {})
-            before_holds = {k:r for k,r in before.items() if r["role"]=="check"}
-            if not before_holds:
-                add(events, 0, "no_guard", view, "保护机位没有独立验收点，先人工核对。")
-            if fit.get("anchors") != prior.get("fit", {}).get("anchors"):
-                add(events, 0, "anchor_change", view, "定位点集合不同，不比较保护项。")
-            else:
-                for name, old in before_holds.items():
-                    if name not in now:
-                        add(events, 0, "missing", view, "原先可测的保护点已缺失，先检查遮挡。", name)
-                    elif now[name]["error"] > old["error"]+policy["regression"]:
-                        add(events, 0, "regression", view, "退回候选，检查受影响的已认可机位。", name,now[name]["shot"])
-            if not prior.get("image_hash") or not result.get("image_hash"):
-                add(events, 1, "no_image", view, "保护机位缺少可核对的图像文件，保留人工检查。")
-    if fit.get("status") == "measured":
-        for mark in fit["problems"]:
-            add(events, 4, "residual", view, "先核对姿势和轮廓，再看局部标记偏移。",
-                {"point":mark["point"],"error":mark["error"],"confidence":mark["confidence"]},mark["shot"])
-    if protected and prior is None and not any(t["role"]=="check" for t in fit.get("measurements",{}).values()):
-        add(events, 1, "no_guard", view, "给保护机位补充定位和独立验收点。")
-    return label
 
 
 def ingest_reports(job, folder, views, events, automated=None):
@@ -160,7 +123,7 @@ def ingest_reports(job, folder, views, events, automated=None):
                     raise ValueError("mesh_views must identify the same frame")
                 if camera_id and frame.get("projection"):
                     observed=views[camera_id]
-                    if (frame["projection"]!=observed.get("clip_from_world") or
+                    if (not compatible(frame["projection"],observed.get("clip_from_world")) or
                             frame.get("mask_sha256")!=hashed(local(folder,observed["runs"]))):
                         raise ValueError("Link the matching mask and camera in mesh_views")
                 common = views[camera_id] if camera_id else (
@@ -267,7 +230,35 @@ def read_responses(job,views,rows,events,policy):
     return checks
 
 
-def process(job, folder, previous=None):
+def verify_report(previous):
+    if not previous:
+        return None
+    if previous.get("schema")!="ink-review-2":
+        raise ValueError("Expected an Ink review")
+    if previous.get("report_hash")!=digest({k:v for k,v in previous.items() if k!="report_hash"}):
+        raise ValueError("Use an intact report from this version. Refresh older reports from the approved job.")
+    if previous.get("decision")=="hold":
+        # Held attempts are never measurements. Use the last evaluated input once, without recursion.
+        return previous.get("resume")
+    return previous
+
+
+def seal(report):
+    report["report_hash"]=digest(report)
+    return report
+
+
+def checkpoint(report):
+    if not report:
+        return None
+    fields=("revision","views","views_hash","decision","method","hypothesis",
+            "focus","stall_count","failed","failed_hash","intent","intent_hash","input_hash")
+    return {k:report[k] for k in fields if k in report}
+
+
+def process(job,folder,previous=None):
+    if job.get("mode")=="measure":
+        raise ValueError("Single-view measurements are for draft.py. Use paired annotation for review.")
     policy={**DEFAULTS,**job.get("policy",{})}
     if set(policy)!=set(DEFAULTS) or not all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in policy.values()):
         raise ValueError("Use known, positive policy values")
@@ -275,23 +266,40 @@ def process(job, folder, previous=None):
         raise ValueError("cards must be 1..12")
     if not isinstance(job.get("revision"),str) or not job["revision"].strip() or not job.get("views"):
         raise ValueError("Provide revision and views")
-    if previous and (previous.get("schema")!="ink-review-1" or previous["revision"]==job["revision"]):
-        raise ValueError("Use a prior ink-review-1 report with another revision")
+    prior_notes=(previous or {}).get("intent",{})
+    prev_revision=(previous or {}).get("revision")
+    previous=verify_report(previous)
+    if job["revision"] in {prev_revision,(previous or {}).get("revision")}:
+        raise ValueError("Use a new revision name")
     old={s["id"]:s for s in previous["views"]} if previous else {}
     if previous and previous.get("views_hash")!=digest(previous["views"]):
         raise ValueError("Comparison report has been changed")
-    absent=(previous or {}).get("absent",{})
-    if previous and previous.get("absent_hash")!=digest(absent):
-        raise ValueError("Use the intact list of absent protected views")
-    old.update(absent)
-    missing_guards={}
-    rows, views, events=[],{},[]
+    method=job.get("method")
+    focus=job.get("focus")
+    intent=job.get("intent",prior_notes)
+    if (not isinstance(intent,dict) or set(intent)-{"goal","preserve","unknown","pending"}
+            or any(not isinstance(v,str) or len(v)>300 or "\n" in v or "\r" in v for v in intent.values())):
+        raise ValueError("Use short project notes: goal, preserve, unknown, pending")
+    failures=list((previous or {}).get("failed",[]))
+    if previous and previous.get("failed_hash")!=digest(failures):
+        raise ValueError("Use an unmodified prior failure log")
+    rows,views,events=[],{},[]
+    def hold(stage):
+        # No guessed fit, ranking, candidate loss or change to the protected baseline.
+        issues=[e for e in events if e["code"]!="regression" and e["priority"]<=2]
+        inventory=[{k:v for k,v in row.items() if k not in {"fit","guard","guard_revision","basis","protect"}}
+                   for row in rows]
+        return seal(dict(schema="ink-review-2",revision=job["revision"],policy=policy,decision="hold",
+                 stage=stage,resume=checkpoint(previous),failed=failures,failed_hash=digest(failures),
+                 method=method,focus=focus,stall_count=0,responses=[],intent=intent,intent_hash=digest(intent),
+                 source_hash=digest(job),input_hash=None,reports={},scan=None,views=inventory,
+                 views_hash=digest(inventory),events=issues,shortlist=shortlist(issues,policy)))
+
+    # 1. Inventory every input before measuring any view.
     for view in job["views"]:
         key=view["id"]
-        if not ID.fullmatch(key) or key in views:
+        if not ID.fullmatch(key) or key in views or key in {".",".."}:
             raise ValueError("Use unique, short shot IDs")
-        if key in {".",".."}:
-            raise ValueError("Invalid shot ID")
         views[key]=view
         for field in ("angle","pitch","time","lens"):
             if field in view and (type(view[field]) not in (float,int) or not math.isfinite(view[field])):
@@ -300,22 +308,34 @@ def process(job, folder, previous=None):
                any(type(n) is not int or n<=0 for n in view[k])
                for k in (["size","reference_size"] if view.get("marks") else ["size"])):
             raise ValueError(key+": specify positive image dimensions")
-        if view.get("marks") and view.get("camera") and not view.get("pose"):
-            raise ValueError("Record the pose of a calibrated view")
+        if "clip_from_world" in view and not valid_clip(view["clip_from_world"]):
+            add(events,0,"matrix",view,"缺少有效的投影矩阵。")
         if view.get("marks"):
+            reference_ok(view,events)
+            if view.get("camera") and not view.get("pose"):
+                add(events,0,"pose",view,"补充拍摄姿势。")
             mismatches=[name for name,m in view["marks"].items()
                         if m.get("binding",{}).get("status")=="manual_mismatch"]
             if mismatches:
                 add(events,0,"pin_mismatch",view,"点击位置与三维顶点不符，先核对点号和相机。",mismatches)
         if view.get("clipped"):
-            add(events,0,"crop",view,"目标超出取景范围，检查轮廓并重新固定两个版本的机位。",view["clipped"])
+            add(events,0,"crop",view,"目标超出画幅，重新固定两个版本的机位。",view["clipped"])
         hashes={}
         for kind in ("reference","image","wire","clay","labels","mask","flat","runs","marked"):
-            if view.get(kind):
+            if not view.get(kind):
+                continue
+            try:
                 file=local(folder,view[kind])
                 hashes[kind]=hashed(file)
-                if kind in view.get("sha256",{}) and view["sha256"][kind]!=hashes[kind]:
-                    add(events,0,"stale",view,"截图与标注摘要不一致，重新确认图片版本。",kind)
+            except (OSError,ValueError):
+                add(events,0,"missing_input",view,"文件缺失或路径越界，修正输入。",kind)
+                continue
+            expected=view.get("sha256",{}).get(kind)
+            if expected is not None and expected!=hashes[kind]:
+                add(events,0,"stale",view,"文件与登记摘要不符，重新核对同一机位和图像版本。",kind)
+        missing=set(view.get("sha256",{}))-set(hashes)
+        if missing:
+            add(events,0,"stale",view,"缺少登记过摘要的文件。",sorted(missing))
         if "markup" in view:
             note=view["markup"]
             if (note.get("original_sha256")!=hashes.get("image") or note.get("marked_sha256")!=hashes.get("marked")
@@ -323,48 +343,111 @@ def process(job, folder, previous=None):
                 add(events,0,"stale",view,"圈画与原图不匹配，直接核对用户给的画面。")
             else:
                 for region in note["groups"]:
-                    add(events,1,"marked",view,"核对用户笔迹。判定是标问题范围还是描期望走线，按依赖处理。",region,region["centre"])
-        missing=set(view.get("sha256",{}))-set(hashes)
-        if missing:
-            add(events,0,"stale",view,"缺少登记过摘要的图片。",sorted(missing))
-        row = {k:view[k] for k in ("id","group","size","camera","frame","angle","pitch","pose","time","lens","projection","model_sha256","clip_from_world","pose_controls","clipped") if k in view}
-        row.update(hashes=hashes,image_hash=hashes.get("image"),protect=bool(view.get("protect")),
-                   basis=signature(view,policy,hashes.get("reference")))
-        if view.get("marks") and reference_ok(view,events):
-            row["fit"]=solve(view,policy)
-        if view.get("source"):
-            row["source"]=view["source"]
-        prior=old.get(key)
-        # A chain of small degradations must still be compared with the accepted view.
-        baseline=(prior.get("guard",prior) if prior and prior.get("protect") else None)
-        if baseline and baseline["protect"]:
-            row["guard"]=baseline
-            row["guard_revision"]=prior.get("guard_revision",previous["revision"])
-        elif row["protect"]:
-            row["guard_revision"]=job["revision"]
-        registered(view,row,baseline or (None if row["protect"] else prior),events,policy)
+                    add(events,1,"marked",view,"核对用户笔迹。区分问题范围与期望走线。",region,region["centre"])
+        row={k:view[k] for k in ("id","group","size","camera","frame","angle","pitch","pose","time","lens",
+             "projection","model_sha256","clip_from_world","pose_controls","clipped","source","render") if k in view}
+        row.update(hashes=hashes,image_hash=hashes.get("image"),protect=bool(view.get("protect")))
         rows.append(row)
     for name,prior in old.items():
         if prior["protect"] and name not in views:
-            missing_guards[name]=prior
             add(events,0,"missing_guard",prior,"恢复缺失的保护机位，停止自动修改。")
-    automated=None
-    if any(v.get("scan") for v in views.values()):
-        from passes import extract
-        automated=extract(job,folder,local)
-    sources=ingest_reports(job,folder,views,events,automated)
+    for role,path in job.get("reports",{}).items():
+        try:
+            source=local(folder,path)
+            if role in job.get("report_sha256",{}) and job["report_sha256"][role]!=hashed(source):
+                raise ValueError("Stale")
+        except (OSError,ValueError):
+            add(events,0,"report",rows[0],"核对外部检查报告和摘要。",role)
+    if any(e["priority"]==0 for e in events):
+        return hold("inputs")
+
+    # 2. Match the original camera numerically, never by rounding to a grid.
+    for row in rows:
+        key=row["id"]
+        view=views[key]
+        prior=old.get(key)
+        base=prior.get("guard",prior) if prior and prior.get("protect") else prior
+        stamp=view
+        if base and compatible(base.get("clip_from_world"),view.get("clip_from_world")):
+            stamp={**view,"clip_from_world":base["clip_from_world"]}
+            row["clip_from_world"]=base["clip_from_world"]
+        row["basis"]=signature(stamp,policy,row["hashes"].get("reference"))
+        if base and base["protect"]:
+            row.update(protect=True,guard=base,guard_revision=prior.get("guard_revision",previous["revision"]))
+        elif row["protect"]:
+            row["guard_revision"]=job["revision"]
+        if base and base["basis"]!=row["basis"] and (base["protect"] or (focus or {}).get("view")==key):
+            add(events,0,"setup",view,"版本之间的参考、机位或验收标记发生变化，请先恢复相同条件。")
+    if any(e["priority"]==0 for e in events):
+        return hold("camera")
+
+    # 3. Independent validation points and observability precede regression decisions.
+    for row in rows:
+        view=views[row["id"]]
+        if view.get("marks"):
+            row["fit"]=solve(view,policy)
+            fit=row["fit"]
+            if fit["status"]!="measured":
+                add(events,0,"anchors",view,"核对遮挡、离群标记、三个以上稳定点和独立验收点。",
+                    fit.get("reason",fit.get("rejected")))
+        if row["protect"] and not any(p["role"]=="check" for p in row.get("fit",{}).get("measurements",{}).values()):
+            add(events,0,"no_guard",view,"保护机位缺少独立验收点，请补标。")
+        baseline=row.get("guard")
+        if baseline:
+            if baseline.get("image_hash") and not row.get("image_hash"):
+                add(events,0,"no_image",view,"保护机位原有成图，本轮不能用点位代替。")
+            before=baseline.get("fit",{})
+            now=row.get("fit",{})
+            if now.get("anchors")!=before.get("anchors"):
+                add(events,0,"anchor_change",view,"定位集合发生变化。")
+            lost=[k for k,m in before.get("measurements",{}).items()
+                  if m["role"]=="check" and k not in now.get("measurements",{})]
+            if lost:
+                add(events,0,"missing",view,"原先的独立验收点不可见。",lost)
+    if focus:
+        active=next((r for r in rows if r["id"]==focus["view"]),None)
+        target=focus["point"]
+        value=(active or {}).get("fit",{}).get("measurements",{}).get(target)
+        if value is None or value["role"]!="check":
+            add(events,0,"invalid_focus",active or rows[0],"主验收点缺失或参与拟合。",target)
+        elif active["id"] in old and active["fit"]["anchors"]!=old[active["id"]].get("fit",{}).get("anchors"):
+            add(events,0,"anchor_change",active,"主验收点的定位集合发生变化。")
+    if any(e["priority"]==0 for e in events):
+        return hold("landmarks")
     response_checks=read_responses(job,views,rows,events,policy)
-    if not any(r.get("fit") for r in rows) and not sources and not automated and not response_checks and not events:
-        if not all(r["image_hash"] for r in rows):
-            add(events,0,"empty",rows[0],"提供图像、标记点或已有检查报告。")
-    method=job.get("method")
-    focus=job.get("focus")
-    intent=job.get("intent",(previous or {}).get("intent",{}))
-    if (not isinstance(intent,dict) or set(intent)-{"goal","preserve","unknown","pending"}
-            or any(not isinstance(v,str) or len(v)>300 or "\n" in v or "\r" in v for v in intent.values())):
-        raise ValueError("Use short project notes: goal, preserve, unknown, pending")
-    if previous and previous.get("intent_hash")!=digest(previous.get("intent",{})):
-        raise ValueError("Use the original notes from the previous report")
+    if any(e["priority"]==0 for e in events):
+        return hold("responses")
+    automated=None
+    try:
+        if any(v.get("scan") for v in views.values()):
+            from passes import extract
+            automated=extract(job,folder,local)
+        sources=ingest_reports(job,folder,views,events,automated)
+    except (ValueError,KeyError,OSError) as exc:
+        add(events,0,"analysis_input",rows[0],"检查报告、图片和机位之间的对应。",str(exc)[:150])
+        return hold("reports")
+    if (not any(r.get("fit") for r in rows) and not sources and not automated and not response_checks
+            and not all(r["image_hash"] for r in rows)):
+        add(events,0,"empty",rows[0],"提供图像、标记点或已有检查报告。")
+    if any(e["priority"]==0 for e in events):
+        return hold("reports")
+
+    # 4. From this point on all comparisons have valid inputs.
+    for row in rows:
+        anchor=row.get("guard")
+        if anchor:
+            for name,prior in anchor["fit"]["measurements"].items():
+                if prior["role"]!="check":
+                    continue
+                now=row["fit"]["measurements"][name]
+                if now["error"]>prior["error"]+policy["regression"]:
+                    add(events,0,"regression",row,"保护机位退步，返回认可版复查。",name,now["shot"])
+        fit=row.get("fit",{})
+        for mark in fit.get("problems",[]):
+            add(events,4,"residual",row,"先核对姿势和轮廓，再看局部标记偏移。",
+                {"point":mark["point"],"error":mark["error"],"confidence":mark["confidence"]},mark["shot"])
+        if row["protect"] and not row["image_hash"]:
+            add(events,1,"no_image",row,"保护机位只有点位，保留人工复核。")
     comparable=[{k:v for k,v in row.items() if k not in ("guard","guard_revision")} for row in rows]
     signature_now=digest({"shots":comparable,"reports":sources,"scan":automated,"policy":policy,"method":method,"focus":focus,"hypothesis":job.get("hypothesis"),
                           "responses":response_checks,"response_specs":job.get("responses"),
@@ -372,27 +455,14 @@ def process(job, folder, previous=None):
                           "frames":job.get("mesh_views"),"markup":{k:v.get("markup") for k,v in views.items()},"scans":{k:v.get("scan") for k,v in views.items()}})
     same=bool(previous and previous["input_hash"]==signature_now)
     stall_count=0
-    if focus:
-        active={r["id"]:r for r in rows}.get(focus["view"])
-        if active is None:
-            raise ValueError("Unknown focus view")
-        target=focus["point"]
-        value=active.get("fit",{}).get("measurements",{}).get(target)
-        if value is None or value["role"]!="check":
-            add(events,0,"invalid_focus",active,"主验收点不可见或参与了拟合，补独立观察。",target)
-        elif previous and not same and previous.get("method")==method and method and previous.get("focus")==focus:
-            prior=old.get(active["id"],{})
-            baseline=prior.get("fit",{}).get("measurements",{}).get(target)
-            if (baseline and active["basis"]==prior.get("basis")
-                and active["fit"].get("anchors")==prior["fit"].get("anchors")
-                and value["error"]>policy["point"] and
-                value["error"]>=baseline["error"]-policy["regression"]*.25):
-                stall_count=previous.get("stall_count",0)+1
-                add(events,1,"stalled",active,"相同方法没有改善主验收点，保留当前版本，改查相机、表情或遮挡层。",target,value["shot"])
-    # Preserve a short record across A -> B -> A, without sending the full history back to the model.
-    failures=list((previous or {}).get("failed",[]))
-    if previous and previous.get("failed_hash")!=digest(failures):
-        raise ValueError("Use an unmodified prior failure log")
+    if (focus and previous and not same and previous.get("method")==method and method
+            and previous.get("focus")==focus and previous.get("hypothesis")==job.get("hypothesis")):
+        prior=old.get(active["id"],{})
+        baseline=prior.get("fit",{}).get("measurements",{}).get(target)
+        if (baseline and active["basis"]==prior.get("basis") and value["error"]>policy["point"]
+                and value["error"]>=baseline["error"]-policy["regression"]*.25):
+            stall_count=previous.get("stall_count",0)+1
+            add(events,1,"stalled",active,"同一修法未改善独立验收点，改查表情、相机和遮挡。",target,value["shot"])
     if method and focus and not same:
         fingerprint=digest([method,focus,active["basis"],job.get("hypothesis")])
         regressed=any(e["code"]=="regression" for e in events)
@@ -417,12 +487,12 @@ def process(job, folder, previous=None):
         decision="inspect"
     else:
         decision="visual_review"
-    return dict(schema="ink-review-1",revision=job["revision"],policy=policy,decision=decision,
-                failed=failures,failed_hash=digest(failures),absent=missing_guards,absent_hash=digest(missing_guards),
+    return seal(dict(schema="ink-review-2",stage="evaluated",revision=job["revision"],policy=policy,decision=decision,
+                failed=failures,failed_hash=digest(failures),hypothesis=job.get("hypothesis"),
                 method=method,focus=focus,stall_count=stall_count,responses=response_checks,
                 intent=intent,intent_hash=digest(intent),
                 source_hash=digest(job),input_hash=signature_now,reports=sources,scan=automated,
-                views=rows,views_hash=digest(rows),events=events,shortlist=summary)
+                views=rows,views_hash=digest(rows),events=events,shortlist=summary))
 
 
 def brief(result):
@@ -434,6 +504,9 @@ def brief(result):
     for label,key in (("目标","goal"),("保持","preserve"),("未知","unknown"),("待办","pending")):
         if result.get("intent",{}).get(key):
             lines.append("- "+label+"　"+result["intent"][key])
+    if result["decision"]=="hold":
+        previous=result.get("resume")
+        lines.append("本轮不评价修改、不更新失败记录。"+("仍以 "+previous["revision"]+" 为最近有效版本。" if previous else "先建立可用基准。"))
     guards={v["guard_revision"] for v in result["views"] if v.get("guard_revision")}
     if guards:
         lines.append("保护基准　"+"、".join(sorted(guards)))
@@ -466,7 +539,7 @@ if __name__=="__main__":
     opts.out.mkdir(parents=True, exist_ok=False)
     (opts.out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
     (opts.out/"next.md").write_text(brief(report),encoding="utf-8")
-    if opts.pictures and report["decision"]!="unchanged":
+    if opts.pictures and report["decision"] not in {"unchanged","hold"}:
         from cards import write_cards
         write_cards(job,report,folder,opts.out,local)
     print(brief(report))

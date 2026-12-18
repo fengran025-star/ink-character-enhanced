@@ -5,6 +5,7 @@ import json
 
 from PIL import Image,ImageChops,ImageDraw,ImageOps
 
+from camera_match import compatible
 from guide import read,hashed,local,ID
 
 
@@ -23,12 +24,14 @@ def compare(left,right,channel,cutoff,manual):
     a,b=left[1],right[1]
     row={"id":a["id"],"protected":bool(a.get("protect"))}
     fields=["size","pose","group","frame","time","angle","pitch","camera","projection","lens","mirror","pose_controls"]
+    if channel in ("image","flat"):
+        fields.append("render")
     mismatch=[k for k in fields if a.get(k)!=b.get(k)]
     if mismatch or a.get("clipped") or b.get("clipped"):
         return dict(row,status="incompatible",fields=mismatch or ["clipped"])
     if "clip_from_world" in a or "clip_from_world" in b:
         x,y=a.get("clip_from_world"),b.get("clip_from_world")
-        if not x or not y or x!=y:
+        if not compatible(x,y):
             return dict(row,status="different_projection")
     elif not manual or any(a.get(k) is None for k in ("size","angle","pitch","camera","pose")):
         return dict(row,status="confirm_camera")

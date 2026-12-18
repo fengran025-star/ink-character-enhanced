@@ -7,7 +7,7 @@
 1. 固定一个中性表情和一帧。准备两个以上相机，角度有明显差异。也可直接用[工作台](studio.md)从同一份已保存工程拍摄的矩阵。`camera` 表示机位名称，`clip_from_world` 表示实际投影。经 marks.html 保存时保留矩阵和原始摘要。不要把 GLB 的截图绑定到另存的 Blender 文件。使用方形像素、完整画幅，禁用渲染边界和后期裁切。每个机位都来自同一编辑副本。正交或透视均可。
 2. 目标需为本地单用户网格，去掉实时变形影响。已有相对形态键全部设 0。局部工具要求该对象没有活动修改器和约束。使用中性控制网，保留原绑定工程。核对真实单位，不能对相对比例套毫米限制。拍摄时不要临时覆盖表情键。
 3. 创建局部可动顶点组，例如 `Adjust`。选一个或多个保护组，例如 `Keep`，只要权重大于零就锁住。目标顶点在可动组的权重为 1。遮挡边、眼睑开合缝、唇缝等不要跨过去。手工核对顶点号。
-4. 用 [marks.html](../scripts/marks.html) 取点。每个机位给 camera、frame、pose、size、image、reference、reference_size。3 个以上分散的 fit 点、至少 1 个独立 check 点、要修的 edit 点。两视图必须指向相同的真实点。不能把两个角度的轮廓最外点直接当成同一顶点。
+4. 由 AI 对照原图，用 [points](guide.md#points) 或 [marks.html](../scripts/marks.html) 取点。每个机位给 camera、frame、pose、size、image、reference、reference_size。3 个以上分散的 fit 点、至少 1 个独立 check 点、要修的 edit 点。两视图必须指向相同的真实点。不能把两个角度的轮廓最外点直接当成同一顶点。
 5. 复制 [pins.json](../examples/pins.json) 并换掉示例名、组和顶点号。`landmarks` 可绑定 fit 点，删去不确定的对应。`pins` 只列 edit 点，name 与标点名一致。检查图和编辑工程一经更换，就重新绑定。
 
 ## 操作
@@ -29,6 +29,8 @@ blender --background --disable-autoexec work/face.blend --python-exit-code 1 --p
 ```
 
 在副本中逐步调到 1。核对正面、斜侧、侧面、反方向以及独立 check 点。检查眼睑、唇角、耳廓、附着细线。发生退步立即回到 0。最终交付前恢复角色实际的变形与材质，再查同机位。`predicted_px` 只代表投影预测，不能写成已渲染效果。
+
+只用相同任务的完整 `ink-review-2` 报告。换图、改标点或改动绑定后重新生成报告，不能手改决策字段。保持一份未动过的认可工程。
 
 ## 为什么会拒绝写入
 

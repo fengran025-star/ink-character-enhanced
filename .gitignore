@@ -1,3 +1,8 @@
+gallery/*
+!gallery/showcase.png
+!gallery/views.png
+!gallery/landmarks.png
+!gallery/outline.png
 dist/
 .venv/
 node_modules/

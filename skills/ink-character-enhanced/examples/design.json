@@ -1,0 +1,24 @@
+{
+  "height_mm": null,
+  "design": {
+    "heads": 7.1,
+    "width": 0.78,
+    "depth": 0.86,
+    "jaw": 0.95,
+    "eye_level": 0.41,
+    "eye_width": 0.214,
+    "opening": 0.089,
+    "eye_spacing": 0.42,
+    "shoulders": 2.14,
+    "hair_length": 0.53,
+    "part": 0.25
+  },
+  "palette": {
+    "uniform": "#233951",
+    "shirt": "#EDEDE6",
+    "hair": "#29384C",
+    "iris": "#718E85",
+    "accent": "#258877"
+  },
+  "landmarks": null
+}

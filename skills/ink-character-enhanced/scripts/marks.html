@@ -1,172 +1,379 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
-<title>Ink Character · 角色标点</title>
+<title>Ink Character · 双图标点</title>
 <style>
-*{box-sizing:border-box}html{font:15px/1.55 system-ui,sans-serif;background:#101c27;color:#e7edf2;max-width:1480px;margin:auto;padding:22px}header,nav,.row,label{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header{justify-content:space-between}h1{font-size:22px;margin:0}button,input,select{background:#1f3444;color:inherit;border:1px solid #446076;border-radius:6px;font:inherit;padding:6px 10px;max-width:100%}button{cursor:pointer}button:hover,button:focus{border-color:#9ef4de}input[type=number]{width:88px}input[type=text]{width:130px}label{gap:6px}nav{margin:14px 0;padding:12px;background:#182a37;border-radius:10px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}article{min-width:0}canvas{margin-top:10px;width:100%;height:auto;display:block;cursor:crosshair;background:#223747;border-radius:4px;touch-action:none}p,small{color:#acbbc8}b,#status{color:#93e2d4}#save{background:#9be6ce;color:#102834;border-color:transparent;font-weight:600}#records{font:14px/1.7 ui-monospace,monospace;white-space:pre-wrap}#list{display:flex;gap:4px;flex-wrap:wrap}.pick{background:#aadfda;color:#172e35}button:disabled{opacity:.45}#alert{color:#ffb88e}input[type=file]{width:228px}section{padding:10px 0}footer{font-size:14px}@media(max-width:690px){html{padding:10px}main{grid-template-columns:1fr}nav{padding:9px}}
+*{box-sizing:border-box}html{font:14px/1.45 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:#101b26;color:#e9f1f2;color-scheme:dark;--accent:#82ebcf;--edge:#334857;--dim:#a1b3c0}main{max-width:1580px;margin:auto;padding:20px 26px}header,nav,.group,.tools,figcaption,footer,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,figcaption,footer,.title{justify-content:space-between}h1{margin:0;font-size:21px;letter-spacing:-.5px}h1 span{font-size:16px;font-weight:500;color:#b6cbd6;margin-left:12px;padding-left:14px;border-left:1px solid #455867}svg{width:29px;height:29px}button,input,select,.upload{font:inherit;color:inherit;background:#203341;border:1px solid var(--edge);border-radius:7px;padding:7px 11px;max-width:100%;outline-offset:2px}button,select,summary,.upload{cursor:pointer}button:hover,.upload:hover,button:focus-visible,select:focus-visible{border-color:var(--accent)}.upload:focus-within{outline:2px solid white}.upload input[type=file]{position:absolute;width:1px;height:1px;opacity:0}button:disabled{opacity:.45;cursor:default}.go{background:var(--accent);border-color:var(--accent);color:#0f302c;font-weight:650}.sub{background:transparent;border-color:transparent;padding:3px 6px;color:var(--accent);font-size:13px}nav{border-block:1px solid var(--edge);padding:12px 0;margin:15px 0 16px}nav label,.tools label{display:flex;gap:7px;align-items:center;color:var(--dim)}nav label select,nav label input,.tools label input,.tools label select{color:#f4fbff}label input[type=text]{width:110px}label input[type=number]{width:86px}input[type=checkbox]{accent-color:var(--accent)}nav select,nav input{padding:5px 8px}#selectView{max-width:180px}details{position:relative}summary{color:var(--accent)}details>div{position:absolute;z-index:4;background:#172836;padding:12px;border:1px solid var(--edge);box-shadow:0 12px 30px #09101899;border-radius:9px;margin-top:10px;min-width:218px;right:0}details label{margin-top:7px;justify-content:space-between}details input{width:111px!important}.deck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 235px;gap:14px}figure,aside{min-width:0;margin:0;background:#192b39;border:1px solid var(--edge);border-radius:11px;overflow:hidden}figcaption{padding:10px 13px;font-weight:550}figcaption span{color:#8ea8b6;margin-right:6px;font:13px Consolas,monospace}.well{position:relative;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#1a2b38;min-height:248px;background-image:radial-gradient(#415260 1px,transparent 1px);background-size:20px 20px;min-width:0}.well p{position:absolute;max-width:80%;text-align:center;color:#bed0d9;pointer-events:none}.well canvas{display:block;width:auto;max-width:100%;max-height:69vh;height:auto;cursor:crosshair;touch-action:manipulation}.meta{padding:9px 13px;font:12.5px/1.5 Consolas,monospace;color:#a8c1cf;overflow-wrap:anywhere}aside{padding:13px;display:flex;flex-direction:column;gap:10px}aside .title strong{font-size:15px}#count{color:var(--accent);font:14px Consolas,monospace}#list{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:53vh}#list button{display:flex;align-items:center;padding:7px 9px;gap:8px;font:14px Consolas,monospace;text-align:left;border-color:transparent;background:transparent}#list .selected{border-color:#4b766f;background:#254347}#list small{margin-left:auto;color:var(--dim)}#list button:hover{background:#294150}i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}aside p,footer,small{color:var(--dim);font-size:13px}aside p{margin:auto 0 0;border-top:1px solid var(--edge);padding:12px 0 0}aside .tools{gap:4px}#list .off{opacity:.52}.legend{display:flex;gap:11px;color:#c6d8e1;font-size:12px}.tools{gap:10px}.editor{margin:15px 0 12px;padding:12px 14px;background:#192b39;border:1px solid var(--edge);border-radius:10px}.right{margin-left:auto}#status{color:#a7eeda}#alert{color:#ffc182}#records{font:13px/1.8 Consolas,monospace;white-space:pre-wrap;color:#b7c9cf;margin-top:8px}footer{padding:4px 2px}#help{max-width:76ch;margin:16px 0 0}#help div{position:static;box-shadow:none;line-height:1.8}#help p{margin:.3em 0}.editor .hint{color:#abc4cb;font-size:13px}button:focus-visible,input:focus-visible{outline:2px solid var(--accent)}@media(max-width:1000px){.deck{grid-template-columns:1fr 1fr}aside{grid-column:1/-1}#list{flex-direction:row;flex-wrap:wrap}main{padding:12px}.editor .right{margin-left:0}}@media(max-width:680px){.deck{grid-template-columns:1fr}details>div{left:0;right:auto}.well canvas{max-height:none}h1{font-size:18px}}
+main.measure .pairOnly,main.measure #shotFrame{display:none!important}main.measure .deck{grid-template-columns:minmax(0,1fr) 265px}main.measure .well canvas{max-height:77vh}main.measure{max-width:1140px}main.measure #list{max-height:58vh}main.measure .editor{justify-content:start}main.measure #help{max-width:none}
+@media(max-width:750px){main.measure .deck{grid-template-columns:1fr}}
 </style>
-<header><h1>角色标点</h1><div class="row"><label>版本<input type="text" id="revision" value="v01"></label><button id="add">保存机位</button><button id="save">导出 job.json</button></div></header>
-<p>两张图各点一次。重复点同一张图可修正位置。优先选分散、可见的稳定点，另留独立验收点。遮挡时跳过。所有文件都留在本机。</p>
-<nav>
-<label>可选机位表<input type="file" id="load" accept=".json"></label>
-<label>参考来源<select id="origin"><option value="provided">已有原图</option><option value="generated">AI 补图</option><option value="unknown">来源未核</option></select></label>
-<label>允许用途<select id="use"><option value="pending">还未确认</option><option value="shape">用于定形</option><option value="pose">只借动作</option><option value="reject">弃用</option></select></label>
-<label>机位<input id="view" type="text" value="front"></label>
-<label>姿势<input id="pose" type="text" value="neutral"></label>
-<label>相机<input id="cam" type="text" placeholder="可选"></label>
-<label>焦距 mm<input type="number" id="lens" min="0" step="any" placeholder="可选"></label>
-<label>帧<input type="number" id="frame" step="1" placeholder="可选"></label>
-<label>水平角<input type="number" id="angle" step="any" placeholder="未知"></label>
-<label>俯仰角<input type="number" id="pitch" step="any" placeholder="未知"></label>
-<label><input type="checkbox" id="protect">保护机位</label>
-</nav>
-<div id="list"></div>
-<nav>
-<label>点名<input id="name" type="text" value="eye_L"></label>
-<select id="role" aria-label="用途"><option value="fit">定位</option><option value="check">验收</option><option value="edit">修形</option></select>
-<label>可信度<input type="number" min="0" max="1" step=".05" value="1" id="weight"></label>
-<button id="commit">记点</button><button id="discard">清除当前点</button><button id="fresh">新机位</button>
-</nav>
 <main>
-<article><label>参考图<input type="file" accept="image/png,image/jpeg,image/webp" id="refFile"></label><canvas id="ref" width="540" height="326"></canvas></article>
-<article><label>当前图<input type="file" accept="image/png,image/jpeg,image/webp" id="shotFile"></label><canvas id="shot" width="540" height="326"></canvas></article>
+<header><div class="group"><svg viewBox="0 0 32 32" fill="none" stroke="#82ebcf" stroke-width="2.4"><path d="M11 3H4v8M21 3h7v8M11 29H4v-8M21 29h7v-8"/><path d="M16 8v16M9 16h14"/><circle cx="16" cy="16" r="5" fill="#142730"/></svg><h1>Ink Character<span id="pageTitle">双图标点</span></h1></div>
+<div class="group"><select id="mode" aria-label="标注方式"><option value="pair">双图标点</option><option value="measure">单图量尺</option></select><label class="upload">载入工程<input type="file" id="load" accept=".json"></label><label class="upload">关联图片<input type="file" multiple id="bundle" accept="image/png,image/jpeg,image/webp"></label><button id="save" class="go">导出 JSON</button></div></header>
+<nav>
+<label>版本<input type="text" id="revision" value="v01"></label>
+<label>机位<select id="selectView"><option value="">新机位</option></select></label>
+<label>图号<input type="text" id="view" value="front"></label>
+<label>来源<select id="origin"><option value="provided">已有原图</option><option value="generated">AI 补图</option><option value="unknown">来源未核</option></select></label>
+<label>用途<select id="use"><option value="pending">待确认</option><option value="shape">用于定形</option><option value="pose">只借动作</option><option value="reject">弃用</option></select></label>
+<label class="pairOnly"><input type="checkbox" id="protect">保护机位</label>
+<details class="right pairOnly" id="params"><summary>机位参数</summary><div>
+<label>姿势<input type="text" id="pose" value="neutral"></label><label>相机<input type="text" id="cam"></label>
+<label>水平角<input type="number" id="angle" step="any"></label><label>俯仰角<input type="number" id="pitch" step="any"></label>
+<label>焦距 mm<input type="number" id="lens" step="any"></label><label>帧<input type="number" id="frame" step="1"></label>
+</div></details><button id="fresh">新机位</button>
+</nav>
+<div class="deck">
+<figure><figcaption><div><span>01</span> 参考图</div><label class="upload sub">选择原图<input type="file" id="refFile" accept="image/png,image/jpeg,image/webp"></label></figcaption><div class="well"><p id="rhint">打开一张已确认来源的参考图</p><canvas id="ref" width="480" height="460"></canvas></div><div class="meta" id="refMeta">等待图片</div></figure>
+<figure id="shotFrame"><figcaption><div><span>02</span> 当前模型</div><label class="upload sub">选择成图<input type="file" id="shotFile" accept="image/png,image/jpeg,image/webp"></label></figcaption><div class="well"><p id="shint">使用同姿势、同角度的成图</p><canvas id="shot" width="480" height="460"></canvas></div><div class="meta" id="shotMeta">等待图片</div></figure>
+<aside><div class="title"><strong id="pointTitle">对应点</strong><span id="count"></span></div>
+<div class="legend pairOnly"><span><i style="background:#58efcd"></i>定位</span><span><i style="background:#ffc66e"></i>验收</span><span><i style="background:#ff8eae"></i>修形</span></div>
+<button type="button" class="pairOnly" id="eyes" aria-pressed="false" title="用两眼中心对齐预览，仅等比缩放、平移和旋转。">对齐双眼</button>
+<div id="list"></div><button id="extra">＋ 自定义点</button>
+<p id="pointTip">选中已有点，只点需要调整的一侧即可。保持至少三个分散的定位点，另留独立验收点。</p></aside>
+</div>
+<div class="tools editor">
+<label>点名<input type="text" id="name" value="eye_L" autocomplete="off"></label>
+<label class="pairOnly">用途<select id="role"><option value="fit">定位</option><option value="check">验收</option><option value="edit">修形</option></select></label>
+<label>可信度<input type="number" id="weight" min="0" max="1" value="1" step=".05"></label>
+<button id="commit">记点</button><button id="undo">撤销</button><button id="discard">移除点</button><button id="revert">还原机位</button><button id="saveView" class="right go">保存机位</button>
+</div>
+<footer><div id="status" role="status"></div><div id="alert" role="alert"></div><span>本地处理 · 原图不会上传</span></footer>
+<details id="help"><summary>恢复工程和查看坐标</summary><div>
+<p>只有一张正面参考时，选“单图量尺”。按实际姿势标出可见点，导出 measurements.json，再用 ink.py draft 读取。头宽取颅面，不含外层头发。看不清的点略过。</p><p>先加载 job.json 或之前导出的标注表，再点“关联图片”多选需要编辑的图片。页面以文件名、尺寸和 SHA-256 核对。原图不符时会保留旧点并锁住编辑。</p>
+<p>首次标注可以直接选两张图。选来源与用途。AI 补图只有在用户确认后才能用于定形。保存机位后导出 JSON，放回项目目录。未改的其他机位和拍摄参数一并保留。</p>
+<p>双图标好 eye_L、eye_R 后可点“对齐双眼”，两图使用同样的眼距与眼高。点名按画面从左至右。预览中的新点会换算回原图像素。遮住一只眼时不要估点。</p>
+<pre id="records"></pre></div></details>
 </main>
-<div id="status" role="status"></div><div id="alert" role="alert"></div>
-<section id="records"></section>
-<footer>先选参考来源和已确认的用途。补图需用户逐张确认。先保存当前机位，再新增机位。有拍摄清单时先载入 job.json，当前图按文件名和摘要匹配。导出的标注文件与原图放在同一目录。多机位图片使用不同文件名。可以把同一张参考原图用于多个机位。机位表中的矩阵、分色图链接和未标注机位会保留。</footer>
 <script>
-const $=x=>document.getElementById(x)
-const points=[['eye_L','fit'],['eye_R','fit'],['bridge','fit'],['nose','check'],['chin','check'],['lip_L','check'],['lip_R','check'],['hairline','check']]
-const colors={fit:'#53f2d2',check:'#ffbd59',edit:'#fb7d99'}
-const all=new Map(), images={}, keys=['ref','shot']
-let marks=new Map(), current={}, dirty=false, base=null, bound=null
-const camFields={pose:'pose',view:'id',cam:'camera',frame:'frame',angle:'angle',pitch:'pitch',lens:'lens'}
-$('load').onchange=async()=>{
- try{
-  if(dirty||all.size||images.ref||images.shot)throw Error('先导出当前工作，刷新页面后再载入机位表。')
-  const file=$('load').files[0]
-  if(!file)return
-  const doc=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
-  if(!Array.isArray(doc.views)||!doc.views.length||new Set(doc.views.map(v=>v.id)).size!==doc.views.length||doc.views.some(v=>!v.id||!v.sha256?.image||!v.image))throw Error('请选择含图片摘要和图号的拍摄清单。')
-  base=doc
-  $('revision').value=doc.revision
-  for(const key of Object.keys(camFields))$(key).disabled=true
-  $('save').textContent='导出 annotated.json'
-  problem('已载入 '+doc.views.length+' 个机位。请选择对应的当前图。')
- }catch(e){problem(e.message)}
+'use strict'
+const $=id=>document.getElementById(id)
+const measureNames={crown:'颅顶',chin:'颏底',floor:'支承线',headL:'头左界',headR:'头右界',eye_L:'左眼中心',eye_R:'右眼中心',inner:'同一眼内角',outer:'同一眼外角',lip_L:'左嘴角',lip_R:'右嘴角',shoulderL:'左肩点',shoulderR:'右肩点',waist:'腰线'}
+const measuring=()=>$('mode').value==='measure'
+const prompts=()=>measuring()?Object.keys(measureNames).map(n=>[n,'measure']):defaults
+const colors={measure:'#82ebcf',fit:'#58efcd',check:'#ffc66e',edit:'#ff8eae'}
+const roles={measure:'已量',fit:'定位',check:'验收',edit:'修形'}
+const defaults=[['eye_L','fit'],['eye_R','fit'],['bridge','fit'],['nose','check'],['chin','check'],['lip_L','check'],['lip_R','check'],['hairline','check']]
+const sources={ref:'reference',shot:'image'},fields={view:'id',pose:'pose',angle:'angle',pitch:'pitch',lens:'lens',cam:'camera',frame:'frame'}
+const positions=['ref','shot'],bank=new Map(),views=new Map(),images={}
+let base={},active=null,marks=new Map(),edit={},changes=[],dirty=false,unsaved=false,loading=0,loaded=false
+const problem=s=>$('alert').textContent=s
+const safe=s=>typeof s==='string'&&/^[\p{L}\p{N}_.-]{1,72}$/u.test(s)&&s!=='.'&&s!=='..'
+const leaf=name=>name?.split(/[\\/]/).at(-1)
+const linkKey=(hash,name)=>hash+'|'+leaf(name)
+const validPoint=v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)
+const empty=()=>Object.keys(edit).length===0
+const label=()=>($('name').value||'').trim()
+function assert(condition,msg){if(!condition)throw Error(msg)}
+function handler(fn){return async e=>{try{problem('');await fn(e)}catch(err){problem(err.message)}}}
+function cached(k){
+ const a=images[k],kind=sources[k]
+ if(!a)return false
+ if(!active?.[kind])return true
+ const hash=active.sha256?.[kind],size=k==='ref'?active.reference_size:active.size
+ return a.file.name===leaf(active[kind])&&a.hash===hash&&size?.[0]===a.img.width&&size?.[1]===a.img.height
 }
-const problem=t=>$('alert').textContent=t
-function show(){
- for(const k of keys){
-   const canvas=$(k), ctx=canvas.getContext('2d'), photo=images[k]
-   ctx.clearRect(0,0,canvas.width,canvas.height)
-   if(!photo)continue
-   ctx.drawImage(photo.img,0,0)
-   const r=Math.max(3,canvas.width/110)
-   function dot(p,text,color){
-     if(!p)return
-     const [x,y]=p
-     ctx.lineWidth=r*.26;ctx.strokeStyle='#132131';ctx.beginPath()
-     ctx.arc(x,y,r*.7,0,Math.PI*2);ctx.stroke()
-     ctx.lineWidth=r*.15;ctx.strokeStyle=color;ctx.stroke()
-     ctx.fillStyle=color;ctx.fillRect(x-r*.12,y-r*.12,r*.24,r*.24)
-     ctx.font='bold '+r*1.7+'px sans-serif';ctx.strokeStyle='#152638'
-     ctx.strokeText(text,x+r,y-r);ctx.fillText(text,x+r,y-r)
-   }
-   for(const [name,v] of marks)if(name!==$('name').value||!current[k])dot(v[k],name,colors[v.role])
-   dot(current[k],$('name').value,'white')
+const ready=()=>measuring()?cached("ref"):positions.every(cached)
+let focusEyes=false
+function eyeFrame(k){
+ const a=marks.get('eye_L')?.[k],b=marks.get('eye_R')?.[k]
+ if(!validPoint(a)||!validPoint(b)||b[0]<=a[0])return null
+ const dx=b[0]-a[0],dy=b[1]-a[1],sq=dx*dx+dy*dy
+ if(sq<16)return null
+ // Isotropic similarity for inspection. Preserve storage in the source coordinate system.
+ const c=480*dx/sq,s=480*dy/sq,x=(a[0]+b[0])/2,y=(a[1]+b[1])/2
+ return new DOMMatrix([c,-s,s,c,624-c*x-s*y,452+s*x-c*y])
+}
+$('eyes').onclick=()=>{focusEyes=!focusEyes;draw()}
+function paint(k){
+ const canvas=$(k),ctx=canvas.getContext('2d'),photo=images[k],role=sources[k]
+ const ok=cached(k)
+ $(k==='ref'?'rhint':'shint').hidden=ok
+ $(k+'Meta').textContent=ok?photo.file.name+'  ·  '+photo.img.width+' × '+photo.img.height+(focusEyes?'  ·  双眼对齐':''):active?.[role]?'待关联  '+active[role]:'等待图片'
+ ctx.clearRect(0,0,canvas.width,canvas.height)
+ if(!ok)return
+ const m=focusEyes?eyeFrame(k):new DOMMatrix()
+ const width=focusEyes?1248:photo.img.width,height=focusEyes?1056:photo.img.height
+ if(canvas.width!==width)canvas.width=width
+ if(canvas.height!==height)canvas.height=height
+ ctx.save();ctx.setTransform(m);ctx.imageSmoothingQuality='high'
+ ctx.drawImage(photo.img,0,0);ctx.restore()
+ const s=Math.max(1,canvas.width/520,canvas.height/630)
+ function dot(p,title,color,selected){
+   if(!validPoint(p))return
+   const {x,y}=m.transformPoint({x:p[0],y:p[1]})
+   if(x<0||y<0||x>=canvas.width||y>=canvas.height)return
+   ctx.save();ctx.lineWidth=s*1.6;ctx.strokeStyle='#112438';ctx.fillStyle=color
+   ctx.beginPath();ctx.arc(x,y,s*4.4,0,Math.PI*2);ctx.fill();ctx.stroke()
+   if(selected){ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(x,y,8*s,0,Math.PI*2);ctx.stroke()}
+   const caption=title.length>16?title.slice(0,15)+'…':title
+   ctx.font='bold '+(s*11.5)+'px Consolas,monospace'
+   const width=ctx.measureText(caption).width+11*s
+   const right=x>=canvas.width/2
+   const l=Math.max(0,Math.min(canvas.width-width,(right?x+11*s:x-width-11*s))),t=Math.max(0,Math.min(canvas.height-s*18,y-(title==='chin'?20:10)*s))
+   ctx.fillStyle='rgba(14,33,45,.85)';ctx.beginPath()
+   if(ctx.roundRect)ctx.roundRect(l,t,width,18*s,s*4)
+   else ctx.rect(l,t,width,18*s)
+   ctx.fill();ctx.fillStyle=color;ctx.fillText(caption,l+s*5,t+s*13)
+   ctx.restore()
  }
+ for(const [key,v]of marks){
+   if(key!==label()||!edit[k])dot(v[k],key,colors[v.role],key===label())
+ }
+ if(edit[k])dot(edit[k],label()||'?', '#fff',true)
+}
+function selectPoint(name,role){
+ edit={}
+ $('name').value=name;$('role').value=marks.get(name)?.role||role||'check'
+ $('weight').value=marks.get(name)?.confidence??1
+ draw()
+}
+function draw(){
+ const enabled=!measuring()&&ready()&&positions.every(eyeFrame)
+ if(!enabled)focusEyes=false
+ $('eyes').disabled=!enabled
+ $('eyes').setAttribute('aria-pressed',String(focusEyes))
+ $('eyes').classList.toggle('go',focusEyes)
+ $('eyes').textContent=focusEyes?'双眼已对齐 · 看全图':'对齐双眼'
+ for(const k of positions)paint(k)
  $('list').replaceChildren()
- const choices=new Map([...points,...Array.from(marks,([n,v])=>[n,v.role])])
- for(const [name,role] of choices){
-   const b=document.createElement('button')
-   b.type='button';b.textContent=(marks.has(name)?'✓ ':'')+name
-   if(name===$('name').value)b.className='pick'
-   b.onclick=()=>{current={};$('name').value=name;$('role').value=role;$('weight').value=marks.get(name)?.confidence??1;show()}
-   $('list').append(b)
+ const choices=new Map([...prompts(),...Array.from(marks,([n,m])=>[n,m.role])])
+ for(const [name,role]of choices){
+   const btn=document.createElement('button'),i=document.createElement('i'),tag=document.createElement('small')
+   i.style.background=colors[role];tag.textContent=measuring()?(measureNames[name]||'自定义'):(marks.has(name)?roles[role]:'＋')
+   btn.append(i,document.createTextNode(name),tag)
+   if(label()===name)btn.classList.add('selected')
+   if(!marks.has(name))btn.classList.add('off')
+   btn.onclick=()=>{if(!empty()){problem('先记下当前点或撤销。');return}selectPoint(name,role)}
+   $('list').append(btn)
  }
- $('records').textContent=Array.from(marks,([n,v])=>[n,v.role,v.ref.join(','),'→',v.shot.join(',')].join('  ')).join('\n')
- $('status').textContent='已记 '+marks.size+' 点　已存机位 '+([...all.keys()].join('、')||'无')+'　'+keys.map(k=>current[k]?current[k].join(','):'—').join(' → ')
+ $('count').textContent=marks.size+' 已标'
+ $('mode').disabled=!!(views.size||loaded||images.ref||images.shot||dirty)
+ $('undo').disabled=empty()&&!changes.length
+ $('commit').disabled=!ready()
+ $('discard').disabled=!ready()||!marks.has(label())
+ $('saveView').disabled=!ready()
+ const where=v=>validPoint(v)?v.join(', '):'不可见'
+ $('records').textContent=Array.from(marks,([n,m])=>n+'   '+where(m.ref)+(measuring()?'':' → '+where(m.shot))).join('\n')
+ const picked=positions.filter(k=>edit[k]).length
+ $('status').textContent=picked?'正在调整 '+(label()||'自定义点')+'　已点 '+picked+' 侧':
+  '已标 '+marks.size+' 点　·　'+(dirty?'当前机位有修改':active?'机位已读取':'新机位')+'　·　'+(unsaved?'待导出':'已记录 '+views.size+' 个机位')
 }
-for(const k of keys){
- $(k+'File').onchange=async()=>{
-   const file=$(k+'File').files[0]
-   if(!file)return
-   try{
-     if(marks.size){throw new Error('请先保存机位，再新建。')}
-     const img=await createImageBitmap(file,{imageOrientation:'from-image'})
-     const sig=crypto.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join(''):null
-     if(file!==$(k+'File').files[0]){img.close();return}
-     if(k==='shot'&&base){
-       const candidates=base.views.filter(v=>v.image===file.name&&v.sha256.image===sig&&v.size[0]===img.width&&v.size[1]===img.height)
-       if(candidates.length!==1){img.close();throw Error('此图与拍摄清单的文件名、尺寸或摘要不匹配。')}
-       bound=candidates[0]
-       for(const [id,key]of Object.entries(camFields))$(id).value=bound[key]??''
-       $('protect').checked=!!bound.protect
-     }
-     if(images[k])images[k].img.close()
-     if(k==='ref')$('use').value='pending'
-     images[k]={img,name:file.name,hash:sig,size:[img.width,img.height]}
-     $(k).width=img.width;$(k).height=img.height;current={};dirty=true;problem('');show()
-   }catch(e){problem(e.message)}
+function menu(){
+ const sel=$('selectView')
+ function item(text,value){
+  const o=document.createElement('option')
+  o.textContent=text;o.value=value
+  return o
  }
- $(k).onpointerdown=e=>{
-   if(!images[k])return
-   const rect=$(k).getBoundingClientRect()
-   current[k]=[(e.clientX-rect.left)/rect.width*$(k).width,(e.clientY-rect.top)/rect.height*$(k).height].map(v=>Math.round(v*100)/100)
-   dirty=true;problem('');show()
+ sel.replaceChildren(item('新机位',''))
+ for(const [id,v]of views)sel.add(item((v.protect?'◆ ':'')+id,id))
+ sel.value=active?.id||''
+}
+async function hashFile(file){
+ assert(file.size<96*1024*1024,'请先准备较小的图像文件。')
+ assert(crypto.subtle,'此浏览器不支持本地文件摘要。')
+ const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+ return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+}
+async function attach(k,file,pass){
+ const generation=loading
+ const hash=pass||await hashFile(file)
+ const prop=sources[k]
+ if(generation!==loading)return
+ if(active?.[prop]){
+   assert(file.name===leaf(active[prop]),'文件名不同。请选择 '+leaf(active[prop]))
+   assert(hash===active.sha256?.[prop],'图片版本不同，保留旧点。请选原图或新建机位。')
+ }
+ const img=await createImageBitmap(file,{imageOrientation:'from-image'})
+ if(generation!==loading){img.close();return}
+ const expected=active?.[prop]&&(k==='ref'?active.reference_size:active.size)
+ if(expected&&(img.width!==expected[0]||img.height!==expected[1])){img.close();throw Error('图片尺寸与原标点不匹配')}
+ if(img.width*img.height>32000000){img.close();throw Error('请选择分辨率较小的工作图')}
+ if(images[k]&&images[k].hash!==hash&&marks.size){img.close();throw Error('请先保存当前机位，再新建。')}
+ images[k]?.img.close()
+ bank.set(linkKey(hash,file.name),file)
+ images[k]={img,file,hash}
+ $(k).width=img.width;$(k).height=img.height
+ if(!active?.[prop]){
+   if(k==='ref')$('use').value='pending'
+   dirty=true
+ }
+ draw()
+}
+async function openView(id){
+ if(dirty||!empty()){menu();throw Error('请先保存机位或撤销当前点。')}
+ loading++
+ focusEyes=false
+ active=views.get(id)||null
+ for(const k of positions){
+   images[k]?.img.close();delete images[k];$(k+'File').value='';$(k).width=480;$(k).height=460
+ }
+ changes=[];edit={};marks=new Map(Object.entries(active?.marks||{}))
+ let candidate=views.size?'view_'+(views.size+1):'front'
+ while(views.has(candidate))candidate+='_1'
+ for(const [key,field]of Object.entries(fields)){
+   $(key).value=active?.[field]??(key==='view'?candidate:key==='pose'?'neutral':'')
+   $(key).disabled=!!active&&(key==='view'||!!active.clip_from_world||!!active.runs)
+ }
+ $('origin').value=active?.source?.kind||'provided'
+ const verified=active?.source?.kind!=='generated'||(active.source.approved_sha256&&active.source.approved_sha256===active.sha256?.reference)
+ $('use').value=(verified&&active?.source?.use)||'pending'
+ $('protect').checked=!!active?.protect
+ menu()
+ const next=prompts().find(([n])=>!marks.has(n))
+ selectPoint(next?.[0]||'eye_L',next?.[1])
+ for(const k of positions){
+   const hash=active?.sha256?.[sources[k]],file=bank.get(linkKey(hash,active?.[sources[k]]))
+   if(file)await attach(k,file,hash)
  }
 }
-const safe=n=>/^[\p{L}\p{N}_\-.]{1,72}$/u.test(n)
-$('commit').onclick=()=>{
- const name=$('name').value.trim(),w=Number($('weight').value)
- if(!safe(name)||!current.ref||!current.shot||!(w>0&&w<=1)){problem('需填写点名、可信度和两处坐标。');return}
- marks.set(name,{...current,role:$('role').value,confidence:w})
- current={};dirty=true;problem('')
- const next=points.find(([p])=>!marks.has(p))
- $('name').value=next?.[0]||'';$('role').value=next?.[1]||'check';$('weight').value=1;show()
+
+const pairingTip=$('pointTip').textContent
+function setMode(mode){
+ $('mode').value=mode
+ document.querySelector('main').classList.toggle('measure',measuring())
+ $('pageTitle').textContent=measuring()?'单图量尺':'双图标点'
+ $('pointTitle').textContent=measuring()?'可见量点':'对应点'
+ $('pointTip').textContent=measuring()?'正面、平视、自然站姿。只标能看清的位置。需要同时提供一对点才可量出宽度。':pairingTip
 }
-$('discard').onclick=()=>{marks.delete($('name').value);current={};dirty=true;show()}
-$('name').oninput=()=>{current={};show()}
-for(const id of ['pose','cam','frame','angle','pitch','protect','view','origin','use','lens'])$(id).oninput=()=>{dirty=true}
-function add(){
+$('mode').onchange=()=>{setMode($('mode').value);selectPoint(measuring()?'crown':'eye_L','fit')}
+$('load').onchange=handler(async()=>{
+ const file=$('load').files[0];$('load').value='';if(!file)return
+ assert(!dirty&&!unsaved&&empty(),'先保存并导出当前工作，再载入其他工程。')
+ assert(file.size<64*1024*1024,'清单过大，请按任务拆分。')
+ const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+ assert(data&&Array.isArray(data.views)&&data.views.length>0&&new Set(data.views.map(v=>v.id)).size===data.views.length,'请打开含唯一机位 ID 的项目清单。')
+ const mono=data.mode==='measure'
+ for(const v of data.views){
+   assert(safe(v.id)&&(mono?v.reference&&v.sha256?.reference:v.image&&v.sha256?.image),'每个机位都要有图号、图片路径和图片摘要。')
+   const checks=Object.entries(v.marks||{})
+   if(checks.length)assert(v.reference&&v.sha256.reference&&v.reference_size,'原标点缺少对应参考的摘要或尺寸。')
+   for(const [n,m]of checks)assert(safe(n)&&Object.hasOwn(roles,m.role)&&(mono===(m.role==="measure"))&&['ref','shot'].every(k=>m[k]==null||validPoint(m[k])),'无法恢复标记 '+n)
+ }
+ setMode(mono?'measure':'pair')
+ base=data;views.clear();loaded=true
+ for(const v of data.views)views.set(v.id,v)
+ $('revision').value=data.revision||'v01'
+ await openView(data.views[0].id)
+})
+$('selectView').onchange=handler(async()=>openView($('selectView').value))
+$('fresh').onclick=handler(async()=>openView(''))
+$('revert').onclick=handler(async()=>{
+ if((dirty||!empty())&&!confirm('放弃本机位未保存的更改？'))return
+ dirty=false;edit={};await openView(active?.id||'')
+})
+$('bundle').onchange=handler(async()=>{
+ const files=Array.from($('bundle').files)
+ assert(views.size>0,'先载入工程或保存机位。')
+ const names=new Set([...views.values()].flatMap(v=>[leaf(v.reference),leaf(v.image)]))
+ for(const f of files)if(names.has(f.name)){
+   const sig=await hashFile(f)
+   if([...views.values()].some(v=>Object.values(sources).some(k=>v.sha256?.[k]===sig&&leaf(v[k])===f.name)))bank.set(linkKey(sig,f.name),f)
+ }
+ for(const k of positions){
+   const hash=active?.sha256?.[sources[k]],file=bank.get(linkKey(hash,active?.[sources[k]]))
+   if(file)await attach(k,file,hash)
+ }
+ $('bundle').value=''
+ if(!ready())problem('未关联齐。核对图像名称、尺寸和摘要。')
+})
+for(const k of positions){
+ $(k+'File').onchange=handler(async()=>{
+  const file=$(k+'File').files[0];$(k+'File').value=''
+  if(file)await attach(k,file)
+ })
+ $(k).onpointerdown=handler(e=>{
+  assert(ready(),'请先关联对应图片。')
+  assert(safe(label()),'请填写点名。')
+  const box=$(k).getBoundingClientRect()
+  const raw={x:(e.clientX-box.left)*$(k).width/box.width,y:(e.clientY-box.top)*$(k).height/box.height}
+  const {x,y}=focusEyes?eyeFrame(k).inverse().transformPoint(raw):raw
+  const {width,height}=images[k].img
+  assert(x>=0&&x<width&&y>=0&&y<height,'请在图像范围内标点。')
+  edit[k]=[x,y].map((n,i)=>Math.min((i?height:width)-.01,Math.round(n*100)/100))
+  draw()
+ })
+}
+function keep(){
+ changes.push({key:label(),point:marks.get(label()),dirty})
+ if(changes.length>200)changes.shift()
+ dirty=true
+}
+$('commit').onclick=handler(()=>{
+ const name=label(),role=measuring()?'measure':$('role').value,w=Number($('weight').value)
+ const v={...marks.get(name),...edit}
+ assert(safe(name)&&validPoint(v.ref)&&(measuring()||validPoint(v.shot))&&w>0&&w<=1,'填好点名与可信度，并在图片上标出位置。')
+ keep()
+ // Any edit invalidates the projected vertex. Rebind in the saved project before a 3D correction.
+ marks.set(name,{ref:v.ref,shot:v.shot,role,confidence:w})
+ const pick=prompts().find(([n])=>!marks.has(n))
+ selectPoint(pick?.[0]||name,pick?.[1])
+})
+$('undo').onclick=handler(()=>{
+ if(!empty()){edit={};draw();return}
+ const prev=changes.pop()
+ if(!prev)return
+ if(prev.point)marks.set(prev.key,prev.point)
+ else marks.delete(prev.key)
+ dirty=prev.dirty
+ selectPoint(prev.key)
+})
+$('discard').onclick=handler(()=>{
+ if(!marks.has(label()))return
+ keep();marks.delete(label());edit={};draw()
+})
+$('extra').onclick=handler(()=>{assert(empty(),'先记点或撤销。');selectPoint('');$('name').focus()})
+$('name').oninput=draw
+for(const id of [...Object.keys(fields),'protect','origin','use']){
+ $(id).oninput=()=>{if(id==='origin')$('use').value='pending';dirty=true;draw()}
+}
+$('revision').oninput=()=>{unsaved=true;draw()}
+function commitView(){
  const id=$('view').value.trim()
- if(!safe(id)||Object.keys(current).length||!marks.size||!images.shot||!images.ref){problem('检查机位名和两张图，并先记下或清除当前点。');return false}
- if($('lens').value!==''&&!(Number($('lens').value)>0)){problem('焦距应为正值。');return false}
-  if(!Number.isInteger(Number($('frame').value))){problem('帧号须为整数。');return false}
- if(!images.shot.hash||!images.ref.hash){problem('需要支持本地 SHA-256 的浏览器。');return false}
- if(images.shot.name===images.ref.name){problem('请给参考和当前图使用不同文件名。');return false}
- if(base&&bound?.id!==id){problem('当前图尚未匹配。');return false}
- const row={...bound,id,source:{kind:$('origin').value,use:$('use').value},pose:$('pose').value,group:$('pose').value,camera:$('cam').value,protect:$('protect').checked,reference:images.ref.name,image:images.shot.name,size:images.shot.size,reference_size:images.ref.size,marks:Object.fromEntries(marks)}
- if(images.shot.hash&&images.ref.hash)row.sha256={...bound?.sha256,reference:images.ref.hash,image:images.shot.hash}
+ assert(safe(id)&&empty()&&ready()&&marks.size,'核对图号、图片和点位。未完成的点先记下或撤销。')
+ assert(!views.has(id)||active?.id===id,'图号重复，请新建不同的图号。')
+ if(!measuring())assert((active?.image??images.shot.file.name)!==(active?.reference??images.ref.file.name),'请给当前图和参考图使用不同的名称。')
+ const row={...active,id,source:{...active?.source,kind:$('origin').value,use:$('use').value},
+   pose:$('pose').value,group:active?.group??$('pose').value,protect:$('protect').checked,
+   image:active?.image??images.shot?.file.name,reference:active?.reference??images.ref.file.name,
+   size:measuring()?undefined:[images.shot.img.width,images.shot.img.height],reference_size:[images.ref.img.width,images.ref.img.height],
+   sha256:{...active?.sha256,image:images.shot?.hash,reference:images.ref.hash},marks:Object.fromEntries(marks)}
+ assert(row.source.kind!=='unknown'||row.source.use!=='shape','先核对来源，再定形。')
  if(row.source.kind==='generated'&&row.source.use==='shape')row.source.approved_sha256=images.ref.hash
- if(bound)row.group=bound.group??bound.pose
- for(const key of ['angle','pitch','frame','lens'])if($(key).value!=='')row[key]=Number($(key).value)
- for(const v of all.values())if(v.id!==id){
-   for(const a of ['image','reference'])for(const b of ['image','reference'])
-     if(v[a]===row[b]&&v.sha256?.[a]!==row.sha256?.[b]){problem('不同图片文件重名，请先改名。');return false}
+ else delete row.source.approved_sha256
+ if($('cam').value)row.camera=$('cam').value
+ else delete row.camera
+ for(const key of ['angle','pitch','frame','lens']){
+  const str=$(key).value
+  if(!str){delete row[key];continue}
+  const n=Number(str)
+  assert(Number.isFinite(n)&&(key!=='frame'||Number.isInteger(n))&&(key!=='lens'||n>0),'核对帧号、焦距和角度。')
+  row[key]=n
  }
- all.set(id,row);dirty=false
- problem(row.source.use==='shape'?'':'已记录用途。此图不会用于定形。')
- show();return true
-}
-$('add').onclick=add
-$('fresh').onclick=()=>{
- if(dirty){problem('先保存机位，再新建。');return}
- for(const k of keys){
-   images[k]?.img.close();delete images[k];$(k+'File').value='';$(k).width=540;$(k).height=326
+ for(const other of views.values())if(other.id!==id){
+   for(const a of Object.values(sources))for(const b of Object.values(sources))
+     if(row[b]&&other[a]===row[b])assert(other.sha256?.[a]===row.sha256[b],'不同版本的图片重名。')
  }
- bound=null;current={};marks=new Map();$('view').value='view_'+(all.size+1);$('name').value='eye_L'
- for(const id of ['frame','angle','pitch','cam','lens'])$(id).value=''
- $('use').value='pending';$('origin').value='provided';$('protect').checked=false;$('role').value='fit';problem('');show()
+ views.set(id,row);active=row;dirty=false;unsaved=true;changes=[]
+ $('view').disabled=true
+ menu();draw()
 }
-$('save').onclick=()=>{
- if(dirty&&!add())return
- if(!all.size||!$('revision').value.trim()){problem('至少保存一个机位，填写版本名。');return}
- const file=new Blob([JSON.stringify({...base,revision:$('revision').value,views:base?base.views.map(v=>all.get(v.id)??v):[...all.values()]},null,2)],{type:'application/json'})
- const a=document.createElement('a');a.download=base?'annotated.json':'job.json';a.href=URL.createObjectURL(file);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
-}
-show()
+$('saveView').onclick=handler(commitView)
+$('save').onclick=handler(()=>{
+ if(dirty||!empty())commitView()
+ assert(views.size&&$('revision').value.trim(),'请保存机位并填写版本名。')
+ const output={...base,mode:measuring()?'measure':base.mode,revision:$('revision').value.trim(),views:[...views.values()]}
+ const blob=new Blob([JSON.stringify(output,null,2)+'\n'],{type:'application/json'})
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(blob);link.download=measuring()?'measurements.json':loaded?'annotated.json':'job.json';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+ unsaved=false;draw();problem('已请求导出，请确认文件保存成功。')
+})
+if(location.hash==='#measure'){setMode('measure');selectPoint('crown','fit')}
+window.addEventListener('beforeunload',e=>{if(dirty||unsaved||!empty()){e.preventDefault();e.returnValue=''}})
+draw()
 </script>
 </html>

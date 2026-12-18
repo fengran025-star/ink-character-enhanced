@@ -33,6 +33,37 @@ python scripts/refs.py work/refs.json work/catalog.json
 
 这几种情况只提示观察方向。年龄、性别、眼睛大小、发长和颜色均以实际图为依据。先用[量尺](aesthetic.md)标全身与头部的共同高度，再分部件处理。
 
+<a id="draft"></a>
+
+## 先做一版可编辑的静态初稿
+
+当参考图接近正视、人物直立、镜头畸变很小时，先用 [points](guide.md#points) 记下能看清的点。下面的像素仅演示接口，换成当前图实际读数。工作目录下已有 `refs/front.png`。不要把给用户看的拼图当量尺。
+
+```sh
+python ink.py points work/measurements.json --view front --reference refs/front.png --kind provided --use shape --measure crown=492,52 chin=492,252 floor=492,1452 headL=414,164 headR=570,164 eye_L=460,170 eye_R=524,170
+python ink.py draft work/measurements.json work/draft01 --view front
+```
+
+先读 `work/draft01/assumptions.json`。`measurements` 逐项给出来源图、点名和文件摘要。`design` 是明确指定值，`overrides` 列出它取代的实测字段。`assumed` 是未观测的暂定值。只有两眼时不够定形，至少需要一组完整量尺和相关点。无图但已有设计说明时，可先 `python ink.py draft --init work/design.json`，按 [design.json](../examples/design.json) 填入有依据的参数，再执行 `python ink.py draft work/design.json work/draft02`。要合并实测和设计，把 `landmarks` 设为 `{"job":"measurements.json","view":"front"}`。配置、点表置于同目录。不要把整份示例照抄成实测。
+
+|要控制的形状|测量和判断|
+|---|---|
+|全高与腰线|`crown` 到 `chin` 为一头高，颅顶不含蓬松发顶。用 `floor` 求 `heads`，加 `waist` 求腰线距支承面的全高占比。弯腰或透视缩短时不用这组推断。|
+|脸宽、眼睛与嘴角|`headL/headR` 取颅面两侧。`width` 相对头高。`eye_spacing / eye_width / mouth_width` 相对颅面宽，分别用双眼、同一只眼的 `inner/outer`、两嘴角。`eye_level / mouth_level` 从下巴向上量，按头高归一。|
+|肩线|`shoulderL/shoulderR` 取肩点。`shoulders` 是肩宽除以颅面宽，`shoulder_drop` 是肩线比下巴低多少头高。明显垫肩或遮挡时不取。|
+|深度、下颌、发型|`depth / jaw / part / hair_length` 用斜侧、正侧、背面与设计说明决定。正视图不能量出深度。超出可用范围时改用下节的独立截面，不把实测值硬压进范围。|
+
+确认比例后才构造工作文件。
+
+```sh
+python ink.py build work/draft01/forms.json work/hero.blend
+python ink.py capture work/hero.blend work/take01 --board
+```
+
+- 构造器从共用顶点的控制网生成面部、眼周、嘴部和耳根，另建眼部、发束、制服与动作占位形状。可在 Blender 按组继续改线。查看鼻唇侧深、颅顶、耳根、肩线与头发支点。局部错误从对应组修，别重置整个脸。
+- `height_mm` 未知时保留相对单位。真实尺寸查明后，写入设计文件并生成新版，再给 `build` 加 `--glb work/hero.glb`。导出只是静态检查。动作、手势、完整口腔、闭眼、发束接触与绑定仍要制作和复核。
+- 这一分支是新工具的静态初稿路径。下列截面路径可以单独使用，也能用于替换个别造型。不同造型先换设计依据，非人形或超出初稿参数范围时直接设计截面和控制网。
+
 ## 2　取得截面
 
 统一为 +Z 向上，角色正面朝 −Y。相机在 −Y 为 0°，沿 +X 到 90°。水平投影为 `u=X cos θ + Y sin θ`，图像 y 朝下。以下只接受近似正交、无明显俯仰、同姿势的部件。左右斜视可补体积，近距离透视截图先校正视角。发型外轮廓不能直接拿去定颅形。
